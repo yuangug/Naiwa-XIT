@@ -1,0 +1,26 @@
+extends RefCounted
+# Packed offline. Leave each layer in its own mip chain, avoiding atlas bleed over joints.
+const MAPS=["fabric_color","fabric_bump","fabric_arm"]
+static func install(base:ShaderMaterial):
+	var file=FileAccess.open("res://campus/fabric.dat",FileAccess.READ)
+	if file==null:
+		push_error("Missing surface layers")
+		return
+	var layers=file.get_32()
+	for key in MAPS:
+		var fmt=file.get_32()
+		var imgs:Array[Image]=[]
+		for i in layers:
+			var data=file.get_buffer(file.get_32())
+			var img=Image.create_from_data(1024,1024,true,fmt,data)
+			if not img or img.is_empty():
+				push_error("Unreadable surface layer "+key+" "+str(i))
+				return
+			imgs.append(img)
+		var stack=Texture2DArray.new()
+		var err=stack.create_from_images(imgs)
+		if err!=OK:
+			push_error("Unable to bind surface family "+key+" "+str(err))
+			return
+		base.set_shader_parameter(key,stack)
+	print("SURFACES ",layers," x ",MAPS.size(),"   ",file.get_position()," bytes")

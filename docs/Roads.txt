@@ -1,0 +1,15 @@
+﻿集美路网数据与署名
+
+© OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+Open Database License (ODbL) 1.0
+https://opendatacommons.org/licenses/odbl/1-0/
+
+校外道路中心线、部分建筑轮廓和路口资料来自 OpenStreetMap，离线提取日期为 2026-12-26。
+本地进行裁切、坐标转换和分段，调整两段立交层次，增加四条校门连接线，并为游戏拟合缺少的车道、宽度和竖向信息。
+衍生道路及建筑数据库一并按 ODbL 1.0 提供。位置在项目 build/City 下的 XIT_roads.geojson、city_layout.json 和 district_buildings.json。
+随游戏的 Credits/OSM-data.zip 内附衍生数据与提取的原始 OSM 要素。授权范围仅涵盖相应地理数据库。其他资产见 about.txt。
+三维路面、标线、桥隧、绿化和灯杆均按游戏需求概化，实景核对资料没有用作游戏底图。
+
+定位参考  |  © OpenStreetMap contributors  |  https://www.openstreetmap.org/copyright
+园区与楼位参考 OSM 公开数据和校方图文。园路转折、铺装、景观构件与地形在游戏中重建。部分尺寸及不清晰处为估建，详见随附 Credits 文件夹。

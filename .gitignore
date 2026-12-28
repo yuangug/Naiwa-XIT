@@ -1,0 +1,38 @@
+# Godot caches and build output
+.godot/
+.import/
+*.import
+/build/
+/dist/
+/checks/
+/refs/
+*.log
+*.exe
+*.pck
+*.zip
+
+# Local models, media and generated Godot resources
+*.blend
+*.blend[0-9]
+*.glb
+*.gltf
+*.fbx
+*.obj
+*.res
+*.dat
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.hdr
+*.exr
+*.wav
+*.ogg
+*.mp3
+*.mp4
+
+# Local settings
+.env
+.env.*
+.DS_Store
+Thumbs.db
