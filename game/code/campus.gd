@@ -11,6 +11,17 @@ var passers=preload("res://code/passers.gd").new()
 var street_bounds := []
 var party := false
 var plant_batches: Array = []
+# The tree visibility rule is still tested at the exact trunk centre. This
+# second broad phase skips only buckets completely beyond the largest radius.
+const PLANT_BIN=46.
+var plant_bins={}
+var plant_range=PackedFloat32Array()
+var plant_ids=[]
+var plant_detail_ids=[]
+var plant_instances=[]
+var plant_twigs=[]
+var near_batches=[]
+var near_checks=0
 var near_origin := Vector3(0,10000,0)
 var reach := 92.0
 var use_normal := true
@@ -228,8 +239,8 @@ func set_light(i):
 	district_reflection.invalidate()
 	var dir:Vector3=[Vector3(.89,.803,-.223),Vector3(-.706,.264,.716),Vector3(.253,.879,-.406),Vector3(.632,.512,.363)][i].normalized()
 	lights.look_at(-dir)
-	lights.light_color=Color(["#fff1dd","#ffc28a","#e4edf6","#b0cdff"][i])
-	lights.light_energy=[3.44,3.26,.448,.295][i]
+	lights.light_color=Color(["#fff1dd","#ffc28a","#e4edf6","#c8d7e5"][i])
+	lights.light_energy=[3.44,3.26,.448,.165][i]
 	lights.light_angular_distance=[.57,.68,2.51,.746][i]
 	lights.shadow_opacity=[.994,.969,.655,.798][i]
 	var upper=Color(["#2763a8","#46669c","#8199ad","#162842"][i])
@@ -256,9 +267,9 @@ func set_light(i):
 	sky_material.set_shader_parameter("sun_tint",lights.light_color)
 	sky_material.set_shader_parameter("gray",.88 if i==2 else 0.)
 	sky_material.set_shader_parameter("night",1. if i==3 else 0.)
-	env.ambient_light_color=Color(["#bedaf4","#ccd4dd","#c7d7e1","#556f91"][i])
-	env.ambient_light_energy=[.523,.472,.785,.843][i]
-	env.fog_light_color=Color(["#ccdfef","#eacab2","#ccdde4","#33466a"][i])
+	env.ambient_light_color=Color(["#bedaf4","#ccd4dd","#c7d7e1","#404c5c"][i])
+	env.ambient_light_energy=[.523,.472,.785,.734][i]
+	env.fog_light_color=Color(["#ccdfef","#eacab2","#ccdde4","#222c3b"][i])
 	env.fog_density=HAZE[i]*(.566 if up_in_air else 1.)
 	env.tonemap_exposure=[.946,1.09,1.103,1.691][i]
 	env.glow_intensity=[.094,.178,.111,.384][i]
@@ -354,9 +365,19 @@ func add_trees():
 	for row in rows:
 		var detail=row.get("detail",false)
 		var all:Array[Transform3D]=[]
+		plant_ids.append([])
+		plant_detail_ids.append([])
+		plant_instances.append([])
+		plant_twigs.append([])
+		if not detail:near_batches.append(plant_batches.size())
 		for item in row.poses:
 			var basis:=Basis(Vector3.UP,item[3])*Basis.from_scale(Vector3(item[4],item[5],item[6]))
 			var t:=Transform3D(basis,v(item))
+			if not detail:
+				var bucket=Vector2i(floori(t.origin.x/PLANT_BIN),floori(t.origin.z/PLANT_BIN))
+				if not plant_bins.has(bucket):plant_bins[bucket]=[]
+				plant_bins[bucket].append(tree_trunks.size())
+			plant_range.append(clampf(t.basis.y.length()*1.31,.42,1.21))
 			all.append(t)
 			count+=1
 			tree_trunks.append(t.origin)
@@ -544,11 +565,7 @@ func recenter(where:Vector3):
 	if city:city.follow(where)
 	if lamp_group.visible and last_center.distance_squared_to(where)>36.:
 		last_center=where
-		var nearby=lamp_positions.duplicate()
-		if city:
-			for p in city.citylights:
-				if p.distance_squared_to(where)<96.*96.:nearby.append(p)
-		nearby.sort_custom(func(a,b):return a.distance_squared_to(where)<b.distance_squared_to(where))
+		var nearby=nearby_lights(where)
 		var used=0
 		for pt in nearby:
 			if dark_sites.has(pt):continue
@@ -561,24 +578,46 @@ func recenter(where:Vector3):
 	if near_origin.distance_squared_to(where)<6.*6.:return
 	near_origin=where
 	range_tree=0
-	for batch in plant_batches:
-		if batch[3]:continue
-		var near:MultiMesh=batch[1]
-		var twigs:MultiMesh=batch[4]
-		var active=0
-		var extra_range=[0.,29.,46.][quality]
-		var i:int=0
-		for t in batch[0]:
-			var max_dist=reach*clampf(t.basis.y.length()*1.31,.42,1.21)+13.
-			if where.distance_squared_to(t.origin)<max_dist*max_dist:
-				if twigs and quality>0 and where.distance_squared_to(t.origin)<extra_range*extra_range:
-					twigs.set_instance_transform(active,t)
-					active+=1
-				near.set_instance_transform(i,t)
-				i+=1
-		near.visible_instance_count=i
-		if twigs:twigs.visible_instance_count=active
-		range_tree+=i
+	var coarse=reach*1.21+13.01
+	var r_twigs=[0.,29.,46.][quality]
+	var r2=r_twigs*r_twigs
+	near_checks=0
+	for batch_id in near_batches:
+		plant_ids[batch_id].clear()
+		plant_detail_ids[batch_id].clear()
+	for x in range(floori((where.x-coarse)/PLANT_BIN),floori((where.x+coarse)/PLANT_BIN)+1):
+		var dx=where.x-clampf(where.x,x*PLANT_BIN,(x+1)*PLANT_BIN)
+		for z in range(floori((where.z-coarse)/PLANT_BIN),floori((where.z+coarse)/PLANT_BIN)+1):
+			var dz=where.z-clampf(where.z,z*PLANT_BIN,(z+1)*PLANT_BIN)
+			if dx*dx+dz*dz>coarse*coarse:continue
+			var list=plant_bins.get(Vector2i(x,z))
+			if list==null:continue
+			for idx in list:
+				var d2=where.distance_squared_to(tree_trunks[idx])
+				var radius=reach*plant_range[idx]+13.
+				near_checks+=1
+				if d2>=radius*radius or fallen_trees.has(idx):continue
+				var ref=trunk_poses[idx]
+				plant_ids[ref[0]].append(ref[1])
+				if d2<r2:plant_detail_ids[ref[0]].append(ref[1])
+	for batch_id in near_batches:
+		var batch=plant_batches[batch_id]
+		var list=plant_ids[batch_id]
+		var specks=plant_detail_ids[batch_id]
+		range_tree+=list.size()
+		update_instances(batch[1],batch[0],list,plant_instances[batch_id])
+		if batch[4]:update_instances(batch[4],batch[0],specks,plant_twigs[batch_id])
+
+func update_instances(mesh:MultiMesh,all,list,active):
+	list.sort()
+	var count=list.size()
+	active.resize(count)
+	for i in count:
+		var id=list[i]
+		if active[i]==id:continue
+		mesh.set_instance_transform(i,all[id])
+		active[i]=id
+	if mesh.visible_instance_count!=count:mesh.visible_instance_count=count
 
 func cast(origin:Vector3,target:Vector3,mask:int=1,skip=[]):
 	var ray:=PhysicsRayQueryParameters3D.create(origin,target,mask,skip)
@@ -601,6 +640,7 @@ func build():
 				if part>19000 and part<21000:continue
 			build_cell(row)
 	print("WORLD ",Time.get_ticks_msec()-t," ms, ",blocks.size()," fracture tiles, ",bad.size()," missing surfaces")
+	prepare_occluders()
 	add_trees()
 	add_child(passers)
 	passers.build(self)
@@ -626,3 +666,124 @@ func build_horizon():
 	field_strip=preload("res://code/airfield.gd").new()
 	add_child(field_strip)
 	field_strip.build(self)
+
+
+# Split only full-detail foliage. Far cards, collision identities and break
+# events keep using the original instance indices. A patch is a culling unit,
+# not a new LOD. Each camera and each cascade tests its own bounds.
+var patch_meta=[]
+var patch_live={}
+var patch_idle={}
+const CELL_WIDTH=122.
+func index_patches(batch_id:int,detailed:bool,origin:Array[Transform3D],label:String):
+	if detailed or origin.size()<68 or not label.begins_with("tree"):
+		patch_meta.append(null)
+		return
+	var group=[]
+	var counts={}
+	for pos in origin:
+		var key=Vector2i(floori(pos.origin.x/CELL_WIDTH),floori(pos.origin.z/CELL_WIDTH))
+		group.append(key)
+		counts[key]=counts.get(key,0)+1
+	var max_count=1
+	for count in counts.values():max_count=maxi(max_count,count)
+	patch_meta.append([group,max_count])
+	patch_idle[batch_id]=[]
+	patch_live[batch_id]={}
+
+func reserve_patch(batch_id:int,source:MultiMesh,cap:int):
+	if not patch_idle[batch_id].is_empty():
+		return patch_idle[batch_id].pop_back()
+	var mesh=MultiMesh.new()
+	mesh.transform_format=MultiMesh.TRANSFORM_3D
+	mesh.mesh=source.mesh
+	mesh.instance_count=cap
+	mesh.visible_instance_count=0
+	var inst=MultiMeshInstance3D.new()
+	inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	inst.multimesh=mesh
+	inst.visible=false
+	# Maximum crown expansion in trees.gdshader is 16.7%, plus wind.
+	inst.extra_cull_margin=3.6
+	add_child(inst)
+	return [inst,mesh,[]]
+
+func assign_patches(batch_id:int,source:MultiMesh,poses,ids):
+	var memo=patch_meta[batch_id]
+	if memo==null:
+		update_instances(source,poses,ids,plant_instances[batch_id])
+		return
+	var live=patch_live[batch_id]
+	var by_cell={}
+	for idx in ids:
+		var cell=memo[0][idx]
+		if not by_cell.has(cell):by_cell[cell]=[]
+		by_cell[cell].append(idx)
+	for key in live.keys():
+		if by_cell.has(key):continue
+		var old=live[key]
+		old[0].visible=false
+		patch_idle[batch_id].append(old)
+		live.erase(key)
+	for key in by_cell:
+		if not live.has(key):live[key]=reserve_patch(batch_id,source,memo[1])
+		var part=live[key]
+		var group=by_cell[key]
+		group.sort()
+		if part[2]!=group:
+			update_instances(part[1],poses,group,part[2])
+			var bounds: AABB=part[1].mesh.get_aabb()
+			var box:AABB=poses[group[0]]*bounds
+			for i in range(1,group.size()):box=box.merge(poses[group[i]]*bounds)
+			part[0].custom_aabb=box
+		part[0].visible=true
+
+# Night lighting selects the same 12 closest fixtures. Build its immutable
+# index lazily, including the city after its lamp positions are available.
+var light_spatial={}
+const LIGHT_CELL=96.
+func nearby_lights(where:Vector3):
+	if light_spatial.is_empty():
+		var sources=[lamp_positions]
+		if city:sources.append(city.citylights)
+		for source in sources:
+			for pos in source:
+				var key=Vector2i(floori(pos.x/LIGHT_CELL),floori(pos.z/LIGHT_CELL))
+				if not light_spatial.has(key):light_spatial[key]=[]
+				light_spatial[key].append(pos)
+	var origin=Vector2i(floori(where.x/LIGHT_CELL),floori(where.z/LIGHT_CELL))
+	var dist2=LIGHT_CELL*LIGHT_CELL
+	var points=[]
+	for x in range(origin.x-1,origin.x+2):
+		for z in range(origin.y-1,origin.y+2):
+			for p in light_spatial.get(Vector2i(x,z),[]):
+				if not dark_sites.has(p) and p.distance_squared_to(where)<dist2:points.append(p)
+	if points.size()<lamps.size():
+		# Sparse outskirts keep the original unbounded campus fallback.
+		points=lamp_positions.duplicate()
+		for x in range(origin.x-1,origin.x+2):
+			for z in range(origin.y-1,origin.y+2):
+				for p in light_spatial.get(Vector2i(x,z),[]):
+					if p.distance_squared_to(where)<dist2 and not p in lamp_positions:points.append(p)
+	points.sort_custom(func(a,b):return a.distance_squared_to(where)<b.distance_squared_to(where))
+	return points
+
+
+# Occluders reference the exact opaque triangles, including their normal
+# winding. Skip the graded apron because it is locally re-projected.
+var opaque_map={}
+func prepare_occluders():
+	if not FileAccess.file_exists(DIR+"occlusion.dat"):return
+	var f=FileAccess.open(DIR+"occlusion.dat",FileAccess.READ)
+	while f.get_position()<f.get_length():
+		var key=f.get_32()
+		var n=f.get_32()
+		var data=f.get_buffer(n*12)
+		if not blocks.has(key) or Apron.active(key,apron_tiles):continue
+		var node=OccluderInstance3D.new()
+		var geom=ArrayOccluder3D.new()
+		geom.set_arrays(data.to_vector3_array(),PackedInt32Array(range(n)))
+		node.occluder=geom
+		opaque_map[key]=node
+		add_child(node)
+	print("SOLID MASKS ",opaque_map.size())

@@ -15,13 +15,14 @@ const DEFINITIONS=[
 	["W  A  S  D","移动或驾驶"],["鼠标","转动视角"],["滚轮 / V","漫游缩放，V 换镜头"],["Shift","奔跑或加速"],
 	["空格","跳跃、手刹或上升"],["X / Ctrl / ↓","滑翔翼下降，松开悬停"],["B / L","升降推土铲或开关车灯"],["G","移到附近空车道"],
 	["1 · 2 · 3 · 4 · 8","步行、跑车、推土机、滑翔翼、夜鸢"],["C / Q","选角或切到下一只"],["M / J / N","校园图、校外路网、切换路标"],["Tab","切换两种模式"],
-	["5–7 / 滚轮","更换装备，左键发射或投放，右键俯视或瞄准"],["Y / R","沙盒慢动作 / 复原或回到落点"],["T / P","时段或拍照模式"],["Esc / F11","暂停或全屏"]]
+	["5–7 / 滚轮","更换装备，左键发射或投放，右键俯视或瞄准"],["Y / R","沙盒慢动作 / 复原或回到落点"],["T / P","晴雨时段 / 拍照模式"],["Esc / F11","暂停或全屏"]]
 const PILOT_GUIDE=[
 	["8","空中出发，保持当前朝向"],["9 / 0","校外跑道滑跑起步或短进近练习"],["W / S","增减油门，松开保持，发动机有延迟"],["鼠标 / ↑ ↓","前推低头，后拉抬头，可用方向键微调"],
 	["A / D","按住连续横滚，按住 Shift 再按可滚一圈"],["Q / E","左右方向舵，地面滑行时转向"],["G","收放起落架，落地前检查三轮锁定"],["B","依次切换起飞、着陆、收起襟翼"],
 	["空格","空中减速，接地后刹车"],["Ctrl","沙盒中按住连射，弹道跟随机头方向"],["V / Alt + 鼠标","切换镜头或环看，右键按住俯视"],["5–7 / 左键","选弹，单击投一整串，R 复原"],
 	["起飞","加油滑跑，出现抬轮提示后轻拉鼠标"],["失速","松杆并适当低头，补油，保持机翼水平"],["着陆","对正跑道，减小下沉率，接地后收油刹车"],["1 / 2 / 3","切回道路，练习机场默认返回校园"]]
 var flight_help=false
+var launcher=preload("res://interfaces/launcher.gd").new()
 var life_ui=preload("res://interfaces/life_ui.gd").new()
 var districttex:Texture2D
 var game
@@ -72,6 +73,7 @@ func makefont(names:PackedStringArray,boldf=false):
 	f.subpixel_positioning=TextServer.SUBPIXEL_POSITIONING_DISABLED
 	return f
 func setup(g):
+	launcher.setup(self,g)
 	life_ui.setup(self,g)
 	game=g
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -119,6 +121,8 @@ func handle_mouse(where):
 func _input(event):
 	if not ready_to_draw or game.show=="" or show_loading:return
 	if event is InputEventMouseButton and event.pressed:
+		if game.updates.opened!="" and event.button_index!=MOUSE_BUTTON_LEFT:
+			get_viewport().set_input_as_handled();return
 		if event.button_index==MOUSE_BUTTON_LEFT:
 			if handle_mouse(get_local_mouse_position()):get_viewport().set_input_as_handled()
 		elif game.show=="map" and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -175,7 +179,7 @@ func header():
 	frog(87,66,23,GOLD)
 	text_at("厦门工学院",124,65,23,IV,1)
 	line([269,54],[269,77],Color(1,1,1,.45),1.5)
-	text_at("XIT   /   CAMPUS     03.7.1",292,66,17,SOFT,2)
+	text_at("XIT   /   CAMPUS      v"+str(ProjectSettings.get_setting("application/config/version")),292,66,17,SOFT,2)
 func portrait(i:int,x,y,size,alpha=1.):
 	draw_texture_rect(portraits[posmod(i,portraits.size())],Rect2(x-size/2,y-size/2,size,size),false,Color(1.,1.,1.,alpha))
 func loading_page():
@@ -189,63 +193,7 @@ func loading_page():
 	text_at(str(roundi(progress*100))+" %",1050,616,18,SOFT,2,2)
 	text_at("XIAMEN INSTITUTE OF TECHNOLOGY     /     NAIWA",800,817,15,SOFT,2,1)
 func home():
-	draw_texture_rect(gradient,Rect2(-origin.x/scaler,-origin.y/scaler,1116+origin.x/scaler,900+2.*origin.y/scaler),false)
-	draw_texture_rect(vignette,Rect2(-origin.x/scaler,628.,1600+2.*origin.x/scaler,288.+origin.y/scaler),false)
-	header()
-	var hx=88.
-	text_at("奶蛙",hx,246,93,IV,1,0,true)
-	text_at("游厦工",hx+186,246,93,GOLD,1,0,true)
-	text_at("从一号门出发，随时按 R 复原。" if game.preferred else "从四号门出发，去校园里走走。",hx+5,337,24,IV,0,0,true)
-	var selected=game.preferred
-	for i in 2:
-		var x=hx+i*222
-		var over=hot(x,409,210,74,"mode"+str(i))
-		var chosen=(i==1)==selected
-		box(x,409,210,74,IV if chosen else (Color(.205,.354,.322,.91) if over else Color(.025,.103,.088,.566)),14,Color(1.,1.,1.,.33) if not chosen else Color.TRANSPARENT)
-		circle(x+31,446,9.3,TEAL if chosen else SOFT)
-		circle(x+31,446,6.4,IV if chosen else Color("#1f4239"))
-		if chosen:circle(x+31,446,4.,TEAL)
-		text_at(["日常漫游","破坏沙盒"][i],x+56,445,25,DARK if chosen else IV,1)
-	text_at("跑车撞树，铲斗推墙，三种武器随时切换。" if selected else "到食堂点餐、去书吧坐坐，步行时按 U 互动。",hx+4,521,19,SOFT)
-	if not selected:small_btn("O    校园生活",hx+451,582,178,"life_handbook")
-	var over=hot(hx,582,432,85,"start")
-	box(hx,582,432,85,Color("#ffdf83") if over else GOLD,16)
-	text_at("开始沙盒" if selected else "进入校园",hx+32,623,31,DARK,1)
-	key("Enter",hx+317,624,70,DARK,Color(1,1,1,.134))
-	arrow(hx+386,625,1,DARK,3.3,11.)
-	for i in 3:
-		var x=hx+i*159
-		if i==2:x-=13
-		var h=hot(x,687,133,51,["help","about","quit"][i])
-		text_at(["操作与设置","制作信息","退出"][i],x+3,713,19,GOLD if h else IV,1)
-		if i<2:line([x+127,703],[x+127,722],Color(1,1,1,.34))
-	var id=hero.avatar.index
-	var mid=1150.
-	var mouse_over=hot(mid-177,653,354,66,"actors")
-	box(mid-177,653,354,66,Color("#246252") if mouse_over else GHOST,33,Color(1.,1.,1.,.157))
-	text_at(hero.avatar.title,mid-43,686,24,IV,1,1)
-	line([mid+74,673],[mid+74,699],Color(1.,1.,1.,.25))
-	text_at("%02d / 20"%(id+1),mid+124,687,18,GOLD,2,1)
-	for off in range(-2,3):
-		var x=mid+off*83
-		var h=hot(x-39,738,78,81,"select"+str(posmod(id+off,20)))
-		circle(x,779,36,Color("#fbf2cf") if off==0 else Color(.073,.172,.147,.8))
-		if off==0 or h:arc(x,779,40,GOLD,2.8)
-		portrait(id+off,x,779,64 if off==0 else 54)
-	for d in [-1,1]:
-		var x=mid+d*249
-		var h=hot(x-25,750,50,56,"previous" if d<0 else "next")
-		circle(x,778,22,GOLD if h else GHOST);arrow(x,778,d,DARK if h else IV)
-	text_at("←   →    切换奶蛙           C    全部角色",mid,852,17,IV,1,1,true)
-	small_btn("I   校内漫游",hx,753,156,"tour")
-	small_btn("J   校外路网",hx+167,753,156,"city")
-	small_btn("F4   食堂",hx+334,753,127,"foodside")
-	small_btn("F9   怀德与图书馆",hx+472,753,206,"district")
-	small_btn("F10   花坛、友达与学生街",hx,813,295,"live_street")
-	small_btn("F12   一号场、音乐港与问津园",hx+306,813,372,"campus_trail")
-	var spot=hot(1378,42,156,54,"sound")
-	box(1378,42,156,54,TEAL if spot else GHOST,27)
-	text_at("声音已关闭" if game.sound.muted else "声音已开启",1457,69,17,IV,1,1)
+	launcher.home()
 
 func overlay(title,subtitle):
 	draw_rect(Rect2(-1200,-800,4000,2700),Color(.008,.044,.046,.713))
@@ -279,7 +227,7 @@ func options():
 	if flight_help:
 		overlay("夜鸢 08　/　飞行操作","8 直接进入空中，9 从 09 跑道起飞，0 进入着陆练习。碰撞建筑后会爆炸，随后自动回到空中。")
 	else:
-		overlay("操作与设置","U 互动　O 生活手册　X 用餐　Z 阅读　Y 问路　I 漫游　H 人眼视角　K 楼层图　F12 园林　F10 生活区　F9 图书馆　F4 食堂")
+		overlay("操作与设置","U 互动　O 生活手册　X 用餐　Z 阅读　Y 问路　I 漫游　H 人眼视角　K 楼层图　F12 新景　F10 生活区　F9 图书馆　F4 食堂")
 	small_btn("常用按键" if flight_help else "飞行操作",1146,90,182,"flight_help",true)
 	var rows=PILOT_GUIDE if flight_help else DEFINITIONS
 	for i in rows.size():
@@ -294,19 +242,20 @@ func options():
 	for i in 3:
 		small_btn(["流畅","均衡","精细"][i],140+i*141,695,128,"quality"+str(i),world.quality==i)
 	small_btn("开启声音" if game.sound.muted else "关闭声音",599,695,186,"sound")
-	small_btn("切换时段 · "+LIGHTS[world.time_id],806,695,217,"time")
+	small_btn(("全房 · " if game.weather.room_host else "跟随 · " if game.weather.room_rev>=0 else "光影 · ")+game.weather.state_name(),806,695,217,"time")
+	small_btn("跟随房主天气" if game.weather.room_rev>=0 and not game.weather.room_host else "停雨  ·  逗号键" if game.weather.enabled else "下雨  ·  逗号键",1232,769,186,"weather",game.weather.enabled)
 	small_btn("全屏 / 窗口",1045,695,169,"full")
 	small_btn("镜头减震" if not game.cam.reduce else "减震已开",1232,695,186,"damp",game.cam.reduce)
 	text_at(["较低渲染分辨率和短距离阴影","平衡画面与性能，适合日常漫游","原生分辨率、抗锯齿、屏幕空间反射和间接光"][world.quality],142,791,18,SOFT)
 func credits():
-	overlay("制作信息","本地个人非商业体验版　 /　校园光影 3.7.1　  ·　  Windows x64")
+	overlay("制作信息","个人非商业体验版　 /　校园光影 3.8.3　  ·　  Windows x64")
 	var data=[
 		["校园场景","厦门工学院三维校园重建。依据卫星图、实拍及用户批注制作，部分高差、房间和外观为估算。"],
 		["奶蛙角色","sheepbooy  /  Naiwa 3D Models　 ·　CC BY-NC 4.0"],
 		["","github.com/sheepbooy/naiwa-models　 ·　角色使用轻量模型，调整比例、材质与运动姿态。"],
 		["","creativecommons.org/licenses/by-nc/4.0/"],
 		["纹理与渲染","Poly Haven  /  CC0　 ·　Godot Engine  /  MIT　 ·　完整授权文本随游戏附带。"],
-		["模式","建筑分块、飞行、临时道具和天气均为虚构效果。游戏内操作仅限本地模拟。"],
+		["模式","单人模式可离线游玩。联机房间内，所有玩家共享场景破坏和复原。"],
 		["校外路网","© OpenStreetMap contributors · ODbL 1.0      www.openstreetmap.org/copyright"],
 		["地形高程","Copernicus DEM GLO-30   /   标高、桥隧、车道和建筑高度为模型估算。"],
 		["来源说明","此项目为个人创作，非学校官方作品。实拍资料用于复原建筑和部分牌面。"]]
@@ -317,10 +266,23 @@ func credits():
 func pause_screen():
 	draw_rect(Rect2(-1200,-800,4000,2700),Color(.008,.041,.039,.639))
 	box(523,90,554,717,DARK,28,Color(1.,1.,1.,.157))
-	frog(800,164,38,GOLD);label("游戏已暂停",800,238,37)
+	var party=game.room.active
+	if party:
+		var client=game.room.wire
+		var title_bar="公开房间    "+client.room_name if client.listed else "仅邀请房间"
+		label(title_bar+"     /     "+game.room.server_name(),800,131,18,IV)
+		label("房间码   "+client.code,800,181,31,MINT)
+		label("同房 %d / 4 人   ·   其他玩家仍在游戏中"%(game.room.people.size()+1),800,233,19,SOFT)
+	else:
+		frog(800,164,38,GOLD);label("游戏已暂停",800,238,37)
 	var names=["继续游戏","校园地图","切换角色","返回日常漫游" if game.arena.enabled else "进入破坏沙盒","操作与设置","返回首页","退出游戏"]
+	var commands_pause=["back","map","actors","toggle","help","home","quit"]
+	if party:
+		names[3]="F2   复制邀请链接"
+		commands_pause[3]="room_share"
+		names[5]="退出房间，返回首页"
 	for i in names.size():
-		small_btn(names[i],588,296+i*66,424,["back","map","actors","toggle","help","home","quit"][i],i==0)
+		small_btn(names[i],588,296+i*66,424,commands_pause[i],i==0)
 func to_uv(p):
 	return Vector2((p.x+679.5)/1500.,(p.z+555.5)/1000.)
 func pointer(center:Vector2,yaw:float,r:float,clr:Color):
@@ -329,6 +291,7 @@ func pointer(center:Vector2,yaw:float,r:float,clr:Color):
 	draw_colored_polygon(PackedVector2Array([center+dir*r,center+right*r*.699-dir*r*.769,center-dir*r*.434,center-right*r*.699-dir*r*.769]),clr)
 func campus_page():
 	overlay("校园地图","点地图编号或右侧地名即可前往。滚轮翻页，按 M 收起。校外跑道为虚构练习场。")
+	small_btn("校园新景",345,91,163,"scenery",true)
 	small_btn("I    校内漫游",529,91,182,"tour")
 	small_btn("J    校外路网",731,91,184,"city",true)
 	small_btn("9    跑道起步",940,91,184,"taxi")
@@ -379,7 +342,7 @@ func mini_map():
 	if hero.mode==0 and not game.arena.enabled and game.tour.plans.display(self,hero,game.cam):return
 	var center=Vector2(156,740)
 	var uv=to_uv(hero.position)
-	var citymap=not world.city.inside(hero.position)
+	var citymap=not world.city.inside(hero.position) and not route.on_gate_apron(hero.position)
 	if not citymap:
 		for gate in world.city.gates:
 			if Vector2(hero.position.x-gate.center[0],hero.position.z-gate.center[1]).length()<78.:citymap=true;break
@@ -433,7 +396,8 @@ func game_ui():
 	box(43,37,348,91,GHOST,15,Color(1,1,1,.14))
 	circle(91,82,32,Color("#fff4d5"));portrait(hero.avatar.index,91,82,57)
 	var location=route.near_name
-	if not world.city.inside(hero.position):location=world.city.street.left(10) if world.city.street!="" else "集美  ·  校外"
+	if route.on_gate_apron(hero.position):location=route.spots[route.GATE].title
+	elif not world.city.inside(hero.position):location=world.city.street.left(10) if world.city.street!="" else "集美  ·  校外"
 	if hero.mode==4:
 		if hero.wing.Field.on_strip(hero.position):location="校外跑道   09 / 27"
 		elif hero.grounded and hero.wing.Field.on_apron(hero.position):location="校外停机区"
@@ -492,7 +456,7 @@ func game_ui():
 		var x=1169+i*133
 		box(x,42,123,46,GHOST,10)
 		key(["C","T","Esc"][i],x+31,65,44)
-		text_at(["选角","时段","暂停"][i],x+64,65,17,IV,1)
+		text_at(["选角","天气","暂停"][i],x+64,65,17,IV,1)
 	# A common right-hand gauge is shared by all vehicles.
 	var mode=hero.mode
 	if mode>0 and mode<4:
@@ -531,6 +495,7 @@ func _draw():
 	draw_set_transform(origin,0.,Vector2.ONE*scaler)
 	commands=[];active_hover=""
 	if show_loading:loading_page();return
+	if game.battle.in_mode:game.battle.draw(self);return
 	match game.show:
 		"home":home()
 		"actors":collection()
@@ -541,11 +506,16 @@ func _draw():
 		"tour":walk_page()
 		"pause":pause_screen()
 		"life":life_ui.panel()
-		_:game_ui()
+		"rooms":room_lobby()
+		_:
+			if game.room.active and not game.photo:game.room.labels(self)
+			game_ui()
+			if game.room.active and not game.photo:room_badge()
 	if alert_time>0. and not game.photo and game.show=="":
 		var w=clampf(bold.get_string_size(alert,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+83.,227.,1066.)
 		box(800.-w*.5,94,w,55,GHOST,29,Color(1,1,1,.124))
 		text_at(alert,800.,121,19,IV,1,1)
+	if game.show=="home":launcher.draw_modal()
 	if game.show!="":
 		var point=not active_hover.is_empty()
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if point else Input.CURSOR_ARROW)
@@ -864,15 +834,17 @@ func gun_sight(gun):
 
 func walk_page():
 	var tour=game.tour
+	var latest=tour.column>=13
 	var gardens=tour.column>=8
 	var more=tour.column>=5 and not gardens
-	overlay("校内漫游    "+("03 / 03" if gardens else ("02 / 03" if more else "01 / 03")),"方向键选择，回车出发。点击地点也可以直达。    Tab 翻页    /    I 返回    /    F12 下一站    /    Shift + F12 上一站")
-	small_btn("Tab    学生街与食堂" if gardens else ("Tab    街巷与园林" if more else "Tab    图书馆与怀德"),1046,90,277,"tourpage")
+	overlay("校内漫游    "+("04 / 04" if latest else ("03 / 04" if gardens else ("02 / 04" if more else "01 / 04"))),"方向键选择，回车出发。点击地点也可以直达。    Tab 翻页    /    I 返回    /    F12 下一站    /    Shift + F12 上一站")
+	if not latest:small_btn("校园新景",843,90,180,"scenery",true)
+	small_btn("Tab    学生街与食堂" if latest else "Tab    校园新景" if gardens else ("Tab    街巷与园林" if more else "Tab    图书馆与怀德"),1046,90,277,"tourpage")
 	var sx=133.
-	var first=8 if gardens else (5 if more else 0)
+	var first=13 if latest else 8 if gardens else (5 if more else 0)
 	var wide=430. if more else 252.
 	var grow=wide-252.
-	for j in range(first,tour.GROUPS.size() if gardens else (8 if more else 5)):
+	for j in range(first,tour.GROUPS.size() if latest else (13 if gardens else (8 if more else 5))):
 		var item=tour.GROUPS[j]
 		var x=sx+(j-first)*(wide+18.)
 		var sel=j==tour.column
@@ -911,3 +883,130 @@ func walk_page():
 	key("K",1029,752,46)
 	text_at("切换楼层图",1090,770,18,IV)
 	small_btn("M     校园地图",1242,742,222,"map")
+
+func room_badge():
+	var room=game.room
+	var client=room.wire
+	if not room.active or client==null:return
+	var friends=room.people.size()+1
+	var backoff=client.retries>0
+	var tint=GOLD if backoff else MINT
+	var caption="重连中" if backoff else ("同步中" if client.replaying or not room.incoming.is_empty() else str(friends)+" / 4 人")
+	box(414,40,391,52,GHOST,15,Color(1.,1.,1.,.15))
+	circle(435,66,5,tint)
+	text_at(caption,450,66,17,tint,1)
+	text_at(client.code,544,66,21,IV,1)
+	key("F2",703,66,41)
+	text_at("邀请",735,66,17,IV,1)
+
+func room_lobby():
+	var room=game.room
+	var wait=room.wire!=null
+	var available=room.server!=room.Wire.PREVIOUS and not room.server.is_empty()
+	var edge=Color(1.,1.,1.,.13)
+	var card=Color("#1d4038")
+	draw_rect(Rect2(-1200,-800,4000,2700),Color(.008,.047,.044,.66))
+	box(154,117,1292,666,Color("#102d28"),30,Color(1.,1.,1.,.22))
+	frog(228,186,27,GOLD)
+	text_at("好友联机",277,181,36,IV,1)
+	text_at("2–4 人    /    破坏沙盒",467,185,19,MINT,1)
+	var switchable=not wait and (room.choices.size()>1 or room.server=="")
+	var server_w=348 if room.server in [room.Wire.BASE,room.Wire.PREVIOUS,""] else 480
+	var server_x=1390-server_w
+	var over=switchable and hot(server_x,157,server_w,52,"room_server")
+	var foot=room.server_name()
+	if switchable:foot+="    /    Tab 切换服务器"
+	box(server_x,157,server_w,52,Color("#294c44") if over else card,13,edge)
+	circle(server_x+25,183,5,GOLD if wait or room.server=="" else MINT)
+	text_at(foot,1369,183,17,GOLD if over else MINT,1,2)
+	line([210,237],[1390,237],edge)
+	line([799,272],[799,730],edge)
+	text_at("创建房间",210,287,26,IV,1)
+	text_at("进房后按 F2 复制邀请链接",751,289,17,SOFT,0,2)
+	for i in 2:
+		var pub=i==0
+		var y=327+i*87
+		var enabled=not wait and (not pub or available)
+		var hover_btn=enabled and hot(210,y,541,75,"room_public" if pub else "room_new")
+		var bright=pub and available
+		var focus_btn=wait and room.inviting and room.public_create==pub
+		var color=DARK if bright else (SOFT if not enabled else IV)
+		var detail=DARK if bright else SOFT
+		var bg=(Color("#ffe289") if hover_btn else GOLD) if bright else (Color("#2c544a") if hover_btn else card)
+		box(210,y,541,75,bg,14,Color.TRANSPARENT if bright else edge)
+		var head="公开房间" if pub else "仅邀请"
+		text_at("创建中…" if focus_btn else head,232,y+37,23,color,1)
+		var caption=("所有人都能在列表中加入" if available else "请切到支持列表的服务器") if pub else "仅限房间码或邀请链接加入"
+		text_at(caption,373,y+38,18,detail,0)
+		if enabled:arrow(722,y+37,1,color,2.4,7.)
+	text_at("房间码加入",210,540,23,IV,1)
+	if not wait:
+		var paste_hot=hot(471,514,195,51,"room_paste")
+		text_at("Ctrl + V   粘贴邀请",656,540,17,GOLD if paste_hot else MINT,1,2)
+		var clear_hot=hot(678,514,76,51,"room_clear")
+		text_at("清空",749,540,17,GOLD if clear_hot else SOFT,1,2)
+	for i in 8:
+		var x=210+i*51
+		var next=i==room.entry.length() and not wait and room.selected.is_empty()
+		box(x,576,44,61,Color("#213e38"),10,MINT if next else edge,2 if next else 1)
+		if i<room.entry.length():label(room.entry[i],x+22,606,26,IV)
+		elif next and fmod(real_clock,1.05)<.63:line([x+22,594],[x+22,618],MINT,2.)
+	var can=room.entry.length()==8 and not wait
+	var joining=not wait and hot(629,576,122,61,"room_join")
+	box(629,576,122,61,(Color("#bbfdef") if joining else MINT) if can else Color("#354c47"),12)
+	label("连接中" if wait and not room.inviting else "加入",690,606,21,DARK if can else SOFT)
+	var note="输入 8 位房间码，或粘贴邀请链接"
+	if wait:note="正在连接，按 Esc 可取消"
+	elif room.hint!="":note=room.hint
+	text_at(note,210,668,18,Color("#ffcd97") if room.hint!="" else SOFT)
+	var back_hot=hot(205,699,217,56,"room_cancel")
+	key("Esc",235,726,48)
+	text_at("取消连接" if wait else "回到首页",275,726,18,GOLD if back_hot else IV,1)
+	text_at("房间列表",847,287,26,IV,1)
+	if room.got_rows:text_at("%d 个公开房间"%room.total,980,289,18,SOFT)
+	if available:
+		var again=not wait and not room.finder and hot(1246,262,144,53,"room_refresh")
+		key("F5",1291,287,43)
+		text_at("刷新中" if room.finder else "刷新",1389,288,18,GOLD if again else MINT,1,2)
+	if room.directory.is_empty():
+		box(847,327,543,335,Color("#16362f"),18,edge)
+		frog(1119,432,33,GOLD)
+		var loading=not room.got_rows and room.message.is_empty()
+		var head="正在查找公开房间…" if loading else "还没有公开房间"
+		var caption="开个房间，等同学来一起玩吧"
+		if not available:
+			head="当前服务器不提供房间列表"
+			caption="可凭房间码加入，或按 Tab 切换服务器"
+		elif room.message!="":
+			head="暂时无法获取列表";caption=room.message
+		elif loading:caption="可以先输入房间码"
+		label(head,1118,515,24,IV)
+		label(caption,1118,557,18,SOFT)
+	else:
+		for i in room.directory.size():
+			var data=room.directory[i]
+			var y=327+i*87
+			var full=data.count>=4
+			var h=not full and not wait and hot(847,y,543,75,"room_pick_"+data.code)
+			var selected=room.selected==data.code or h
+			box(847,y,543,75,Color("#2a5448") if selected else (Color("#16362f") if full else card),13,MINT if selected else edge)
+			text_at(data.name,868,y+25,21,SOFT if full else IV,1)
+			text_at("房间码  "+data.code,868,y+52,15,SOFT)
+			text_at("%d / 4 人"%data.count,1141,y+27,18,SOFT if full else IV,1)
+			for j in 4:
+				var fill=(SOFT if full else MINT) if j<data.count else Color(1.,1.,1.,.16)
+				box(1141+j*19,y+47,15,6,fill,2)
+			box(1260,y+15,111,46,Color("#315048") if full or wait else (Color("#c2ffe6") if h else MINT),10)
+			label("已满" if full else "加入",1315,y+38,19,SOFT if full or wait else DARK)
+	if available:
+		var footer=room.message if room.message!="" else "自动刷新   /   ↑ ↓ 选择，回车加入"
+		text_at(footer,847,721,16,SOFT if room.message=="" else GOLD)
+		var pages=maxi(1,ceili(float(room.total)/4.))
+		if pages>1:
+			label("%d / %d"%[room.page+1,pages],1299,721,17,IV)
+			for d in [-1,1]:
+				var x=1299+d*69
+				var enabled=not wait and room.page+d>=0 and room.page+d<pages
+				var hover_btn=enabled and hot(x-22,700,44,43,"room_prev" if d<0 else "room_next")
+				box(x-22,700,44,43,Color("#2b5449") if hover_btn else card,10)
+				arrow(x,721,d,GOLD if hover_btn else (IV if enabled else Color("#647972")),2.,6.)

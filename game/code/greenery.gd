@@ -176,6 +176,7 @@ func landed(other_rid,ob,_other_shape,local_shape,rb,branches,born,h):
 func fell(id:int,direction:Vector3,source:int,energy:float):
 	var data=world.release_tree(id)
 	if data==null:return false
+	if host.room:host.room.publish([2,id,direction.x,direction.y,direction.z,source,energy])
 	var frame=Engine.get_physics_frames()
 	if last_frame!=frame:last_frame=frame;moving=0
 	var info=world.plant_info[id]

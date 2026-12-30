@@ -391,11 +391,11 @@ func profiles():
 	var P=li.P
 	var near=true
 	var missed=[]
-	for n in 71:
+	for n in P.SEATS:
 		var p=P.seat_point(n)
-		var r=li.seats.nearest(p-P.Y*1.22-Vector3.UP*.315)
+		var r=li.seats.nearest(p-P.Y*.23-Vector3.UP*.392)
 		if r.get("num",-1)!=n+1:missed.append(n+1)
-	verify("all_red_seats",missed.is_empty(),{missed=missed,total=71})
+	verify("all_red_seats",missed.is_empty(),{missed=missed,total=P.SEATS})
 	for tag in ["shade","pod","stand","rice","self","buffet","lesson","home","coffee"]:
 		verify("indexed_"+tag,li.seats.counts.get(tag,0)>0,li.seats.counts.get(tag,0))
 	for i in 20:

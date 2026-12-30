@@ -359,10 +359,22 @@ func inside_changed_building(foot:Vector3):
 
 func restore():
 	drain_support()
+	for tile in dirty:
+		if world.opaque_map.has(tile):world.opaque_map[tile].visible=true
+	for tile in dirty:
+		if world.opaque_map.has(tile):world.opaque_map[tile].visible=true
+	for tile in dirty:
+		if world.opaque_map.has(tile):world.opaque_map[tile].visible=true
+	for tile in dirty:
+		if world.opaque_map.has(tile):world.opaque_map[tile].visible=true
 	for tile in burns:
 		if not damaged.has(tile):damaged[tile]=true
 	for tile in damaged:
 		var region=world.blocks[tile]
+		if world.opaque_map.has(tile):world.opaque_map[tile].visible=true
+		if world.opaque_map.has(tile):world.opaque_map[tile].visible=true
+		if world.opaque_map.has(tile):world.opaque_map[tile].visible=true
+		if world.opaque_map.has(tile):world.opaque_map[tile].visible=true
 		region.mi.mesh=region.original
 		if burns.has(tile):
 			region.mi.set_instance_shader_parameter("scorch_a",Vector4.ZERO)
@@ -398,6 +410,10 @@ func remove_panel(k:int):
 		world.lose_light(box_centers[k],groups[area_owner[k]].id)
 		if groups[area_owner[k]].id=="OBJ_304":world.water.disable_pump(box_centers[k])
 	for i in range(tile_offsets[k],tile_offsets[k+1]):
+		if not dirty.has(links[i]) and world.opaque_map.has(links[i]):world.opaque_map[links[i]].visible=false
+		if not dirty.has(links[i]) and world.opaque_map.has(links[i]):world.opaque_map[links[i]].visible=false
+		if not dirty.has(links[i]) and world.opaque_map.has(links[i]):world.opaque_map[links[i]].visible=false
+		if not dirty.has(links[i]) and world.opaque_map.has(links[i]):world.opaque_map[links[i]].visible=false
 		dirty[links[i]]=true
 		prime(links[i])
 

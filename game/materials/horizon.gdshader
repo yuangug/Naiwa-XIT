@@ -23,7 +23,7 @@ void vertex(){
 	wn=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 }
 void fragment(){
-	if(abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.037 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.141 && point.y<reflection_clip.w-.029)discard;
+	if((CAMERA_VISIBLE_LAYERS & 262144u)!=0u && abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.037 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.141 && point.y<reflection_clip.w-.029)discard;
 	vec2 p=point.xz;
 	float d=length(VERTEX);
 	float fade=smoothstep(440.,3860.,d);

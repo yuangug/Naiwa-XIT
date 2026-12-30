@@ -4,6 +4,7 @@ signal action(point:Vector3,power:float,count:int)
 signal status(text:String)
 var world
 var enabled=false
+var room
 var props:Node3D
 var fragments:Array=[]
 var deferred_parts:Array=[]
@@ -22,6 +23,7 @@ var solid_cooldown:=0.
 var next_stone:=false
 var next_grit:=false
 var sweep_shape=BoxShape3D.new()
+var vehicle_query=PhysicsShapeQueryParameters3D.new()
 var effects=preload("res://code/impact_fx.gd").new()
 var crates:Array=[]
 var counter:=0
@@ -118,6 +120,34 @@ func shaped(body:CollisionObject3D,size:Vector3):
 	collider.shape=box
 	body.add_child(collider)
 
+var crate_models={}
+var shared_chip=BoxMesh.new()
+var pooled_boxes=[]
+func crate_model(id:int,width:Vector3,wood,shell,panel):
+	if crate_models.has(id):return crate_models[id]
+	var holder=Node3D.new()
+	piece_box(holder,Vector3.ZERO,width*.933,wood)
+	for s in [-1,1]:
+		for t in [-1,1]:
+			piece_box(holder,Vector3(s*.502,t*.484,0),Vector3(.104,.112,1.117),shell)
+			piece_box(holder,Vector3(s*.505,0,t*.5),Vector3(.105,1.1,.11),shell)
+			piece_box(holder,Vector3(0,t*.488,s*.497),Vector3(1.12,.124,.123),shell)
+		for t in [-1,1]:
+			piece_box(holder,Vector3(.0,.0,s*.539),Vector3(1.173,.099,.046),panel,Vector3(0.,0.,PI*.25*t))
+		for idx in range(-1,2):piece_box(holder,Vector3(s*.537,.0,idx*.2),Vector3(.05,.539,.094),panel,Vector3(-.393,0,0))
+	var dest=ArrayMesh.new()
+	for surface in [wood,shell,panel]:
+		var combine=SurfaceTool.new()
+		combine.begin(Mesh.PRIMITIVE_TRIANGLES)
+		combine.set_material(surface)
+		for item in holder.get_children():
+			if item.mesh.material==surface:
+				combine.append_from(item.mesh,0,item.transform)
+		combine.commit(dest)
+	holder.free()
+	crate_models[id]=dest
+	return dest
+
 func crate(site:Vector3,basis:Basis,kind:int):
 	var b=StaticBody3D.new()
 	b.collision_layer=4;b.collision_mask=0
@@ -126,15 +156,9 @@ func crate(site:Vector3,basis:Basis,kind:int):
 	var shell=material("#222f3b",.398,.42)
 	var panel=material("#ffdb85",.057)
 	var width=Vector3(1.136,1.115,1.136)
-	piece_box(b,Vector3.ZERO,width*.933,wood)
-	for s in [-1,1]:
-		for t in [-1,1]:
-			piece_box(b,Vector3(s*.502,t*.484,0),Vector3(.104,.112,1.117),shell)
-			piece_box(b,Vector3(s*.505,0,t*.5),Vector3(.105,1.1,.11),shell)
-			piece_box(b,Vector3(0,t*.488,s*.497),Vector3(1.12,.124,.123),shell)
-		for t in [-1,1]:
-			piece_box(b,Vector3(.0,.0,s*.539),Vector3(1.173,.099,.046),panel,Vector3(0.,0.,PI*.25*t))
-		for idx in range(-1,2):piece_box(b,Vector3(s*.537,.0,idx*.2),Vector3(.05,.539,.094),panel,Vector3(-.393,0,0))
+	var model=MeshInstance3D.new()
+	model.mesh=crate_model(kind%3,width,wood,shell,panel)
+	b.add_child(model)
 	shaped(b,width)
 	b.set_meta("crate",kind)
 	b.transform=Transform3D(basis,site)
@@ -151,6 +175,12 @@ func stack(at:Vector3,angle:float,width:int,levels:int):
 			crate(p,basis,crates.size())
 
 func place_props():
+	if not pooled_boxes.is_empty():
+		for box in pooled_boxes:
+			box.collision_layer=4
+			box.visible=true
+			crates.append(box)
+		return
 	# Sandbox-only course on the straight sections, away from the spawn and the pavement.
 	stack(Vector3(-558.115,-7.2,100.99),.954,3,2)
 	stack(Vector3(-514.723,-6.3,69.766),.922,3,2)
@@ -241,6 +271,11 @@ func pose(cam,player,dt):
 func clear_objects():
 	quiet_scene.emit()
 	for o in props.get_children():
+		if o.has_meta("crate"):
+			o.collision_layer=0
+			o.visible=false
+			if not pooled_boxes.has(o):pooled_boxes.append(o)
+			continue
 		if o is CollisionObject3D:o.collision_layer=0
 		if o is RigidBody3D:o.freeze=true
 		props.remove_child(o);o.queue_free()
@@ -268,6 +303,7 @@ func reset(notify:=true):
 	clear_objects()
 	if enabled:place_props()
 	if notify:
+		if room:room.publish([0])
 		reset_count+=1
 		stop_repeat=.22
 		status.emit("建筑、物件和植被已全部复原")
@@ -439,6 +475,7 @@ func _exit_tree():
 
 func break_crate(obj:Node3D,point:Vector3,impact:Vector3):
 	if not obj.visible or obj.collision_layer==0:return 0
+	if room:room.publish([3,crates.find(obj),point.x,point.y,point.z,impact.x,impact.y,impact.z])
 	obj.visible=false;obj.collision_layer=0
 	var basis=obj.global_basis;var at=obj.global_position
 	var c=int(obj.get_meta("crate"))
@@ -448,7 +485,7 @@ func break_crate(obj:Node3D,point:Vector3,impact:Vector3):
 			for k in 2:
 				var loc=at+basis*Vector3((i-.5)*.557,(j-.5)*.55,(k-.5)*.541)
 				var vel=((loc-point).normalized()+impact*.89+Vector3.UP*.48+scatter(.29)).normalized()*rng.randf_range(5.,11.19)
-				new_body(loc,Vector3(.532,.511,.521),basis,BoxMesh.new(),skin,.693,vel,scatter(6.4),rng.randf_range(5.5,9.27))
+				new_body(loc,Vector3(.532,.511,.521),basis,shared_chip,skin,.693,vel,scatter(6.4),rng.randf_range(5.5,9.27))
 	broken_crates+=1
 	return 1
 
@@ -503,6 +540,8 @@ func impact(at:Vector3,dir:Vector3,object,amt:float,kind:int=0,normal=Vector3.UP
 	var count_before=atlas.rebuilds
 	var ids=atlas.hit(at,dir,r,power,blade,tile)
 	marks.stamp(at,r,ids,atlas,blade)
+	if room and (not blade or not ids.is_empty()):
+		room.panels(ids,at,dir,amt,kind,normal,r)
 	if atlas.rebuilds>count_before:opened_frame=Engine.get_process_frames()
 	var mass=ids.size()
 	if mass>0:
@@ -737,6 +776,7 @@ func tick(dt):
 	var falling=atlas.settle(dt)
 	if not falling.is_empty():
 		var mid=atlas.box_centers[falling[0]]
+		if room:room.panels(falling,mid,Vector3.DOWN,1.,-2,Vector3.UP,0.)
 		release(falling,mid,Vector3.DOWN,1.,-2)
 		if falling.size()>3:positioned.emit(mid,"rubble",-16.,rng.randf_range(.661,1.108))
 		counter=atlas.broken+broken_crates+world.fallen_trees.size()
@@ -777,7 +817,7 @@ func sweep_vehicle(car,dt:float,throttle:float):
 	var bottom=.16+(.591*car.lift if loader and not rev else .0)
 	sweep_shape.size=Vector3(2.01 if not loader else 2.814 if rev else 3.284,high,depth)
 	var origin=car.position+dir*(far_edge+depth*.5-.203)+Vector3.UP*(high*.5+bottom+tan(car.track_pitch)*far_edge*(-1. if rev else 1.))
-	var q=PhysicsShapeQueryParameters3D.new()
+	var q=vehicle_query
 	q.shape=sweep_shape;q.collision_mask=1024
 	q.transform=Transform3D(Basis.looking_at(dir),origin)
 	var hit=world.get_world_3d().direct_space_state.get_rest_info(q)

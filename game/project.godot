@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="奶蛙游厦工"
-config/version="3.7.1"
+config/version="3.8.3"
 config/icon="res://art/portrait_heart.png"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="XIT-Naiwa"
@@ -33,7 +33,7 @@ anti_aliasing/quality/use_taa=false
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 lights_and_shadows/positional_shadow/atlas_size=2048
-occlusion_culling/use_occlusion_culling=false
+occlusion_culling/use_occlusion_culling=true
 environment/ssao/quality=2
 environment/ssao/half_size=true
 environment/ssil/quality=2

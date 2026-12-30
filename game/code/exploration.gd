@@ -98,6 +98,9 @@ func next_goal(first):
 		if spots[i].route and not gains.has(str(i)):return i
 	return -1
 
+func on_gate_apron(point:Vector3):
+	return scene_floor.size()>GATE and point.distance_squared_to(scene_floor[GATE])<24.*24.
+
 func current(point):
 	var winner=closest
 	var best=1.e12
@@ -149,7 +152,7 @@ func campus_area(point:Vector3)->String:
 	var area=Vector2(point.x-ref.xy[0],-point.z-ref.xy[1]).rotated(-deg_to_rad(ref.a))
 	# Footprints at closely spaced junctions take priority over more distant bookmarks.
 	if point.y<5.76:
-		if area.x>22.6 and area.x<60.3 and area.y> -77.2 and area.y< -46.9:return "至善楼前"
+		if area.x>22.6 and area.x<60.3 and area.y> -77.2 and area.y< -46.9:return "太极广场"
 		if area.x> -200. and area.x< -104. and area.y>52.6 and area.y<73.2:return "一号场北弯道"
 		if area.x> -338.5 and area.x< -148.5 and absf(area.y-244.)<8.3:
 			return "友敏苑路口" if absf(area.x+248.74)<5.4 else "友敏苑沿街"

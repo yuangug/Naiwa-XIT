@@ -21,7 +21,25 @@ func run(parent,plan):
 	DirAccess.make_dir_recursive_absolute(directory)
 	print("RUN ",plan," ",directory," | frame ",DisplayServer.window_get_size()," | render scale ",get_viewport().scaling_3d_scale)
 	await wait_draw(6)
-	if plan=="foley371":
+	if plan=="red382":
+		var red=load("res://tools/red_qa.gd").new()
+		add_child(red)
+		await red.run(self)
+		return
+	if plan.begins_with("perf_"):
+		var bench=load("res://tools/perf.gd").new()
+		add_child(bench)
+		await bench.run(g,plan)
+		return
+	elif plan in ["update","update_live"]:
+		var check=load("res://tools/update_qa.gd").new()
+		add_child(check)
+		await check.run(self,plan)
+	elif plan in ["party","partyhost","partyclient","partyfull"]:
+		var check=load("res://tools/party_qa.gd").new()
+		add_child(check)
+		await check.run(self,plan)
+	elif plan=="foley371":
 		var sound_check=load("res://tools/plant_audio_qa.gd").new()
 		add_child(sound_check)
 		await sound_check.run(self,plan)

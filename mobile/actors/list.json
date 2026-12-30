@@ -1,0 +1,162 @@
+[
+ {
+  "key": "heart",
+  "name": "奶蛙（比心）",
+  "label": "心蛙",
+  "id": "01",
+  "sha256": "f1e86e2707f22240b0980853c8441f27de9afab55875c08fdc3fcea498bfdb5f",
+  "triangles": 32000
+ },
+ {
+  "key": "little",
+  "name": "小奶蛙",
+  "label": "小蛙",
+  "id": "03",
+  "sha256": "f22a3c326bc3533e648d4527298dc1b046ff10bed8ffa359cfe7388029626fa6",
+  "triangles": 32000
+ },
+ {
+  "key": "pink",
+  "name": "奶粉",
+  "label": "奶粉",
+  "id": "08",
+  "sha256": "c5bf6e36b23f2b7b231e8502d7f8cbf8e5d2ad5cb3fc9e7f7a54c79da54a9ec9",
+  "triangles": 32000
+ },
+ {
+  "key": "side",
+  "name": "奶蛙（侧身）",
+  "label": "侧蛙",
+  "id": "02",
+  "sha256": "cda821ee5bfbc5c649468dbbafeebc1eeeb2bc191d224478b4e619e609bb329c",
+  "triangles": 32000
+ },
+ {
+  "key": "sigma",
+  "name": "西格玛奶蛙",
+  "label": "肌蛙",
+  "id": "17",
+  "sha256": "7465bbe4ea1c95c669bf190d7946f1dc6b84266e8b365d16ceab0465d4e2e058",
+  "triangles": 32000
+ },
+ {
+  "key": "bean",
+  "name": "奶豆",
+  "label": "奶豆",
+  "id": "06",
+  "sha256": "49a8568efd452792755cca892eb42c8b7568b2dc6d9c6b197307989606a05d48",
+  "triangles": 32000
+ },
+ {
+  "key": "rabbit",
+  "name": "奶兔",
+  "label": "奶兔",
+  "id": "13",
+  "sha256": "862ea095d7a6a650119e6be0b284ca76b5de08853a6816daacc5278743e31e01",
+  "triangles": 32000
+ },
+ {
+  "key": "mouse",
+  "name": "奶鼠",
+  "label": "奶鼠",
+  "id": "05",
+  "sha256": "a45eb4279c5e5291067957975eaceb89319b45e50f65916bc66a2769fa8c1bd7",
+  "triangles": 32000
+ },
+ {
+  "key": "cat",
+  "name": "奶猫",
+  "label": "奶猫",
+  "id": "10",
+  "sha256": "ad9de54ad73ffc67972d1c209c22f751b4045256f9c92d06fbfe409c946dd136",
+  "triangles": 32000
+ },
+ {
+  "key": "dog",
+  "name": "奶狗",
+  "label": "奶狗",
+  "id": "07",
+  "sha256": "a1e4aeeb562258aa6224bc3f5c5afd1f81f49925dd8db30bb6d00dc56e8e9fc8",
+  "triangles": 32000
+ },
+ {
+  "key": "capy",
+  "name": "水豚噜噜",
+  "label": "水豚",
+  "id": "20",
+  "sha256": "f3710506aa7c17eba440dca7cc0c6b08ed7f694e53cd92dcf4c0cc016ebff006",
+  "triangles": 32000
+ },
+ {
+  "key": "cow",
+  "name": "牛来",
+  "label": "牛来",
+  "id": "19",
+  "sha256": "4e85ffb7b01e260f3de29420d2aef5c92a10f1a42985218386055ec8ba5b739b",
+  "triangles": 32000
+ },
+ {
+  "key": "tea",
+  "name": "奶茶",
+  "label": "奶茶",
+  "id": "15",
+  "sha256": "418adc3fdcbe46af85139f96401c7d3ed523b84fdf76976e459b4ecbcd937097",
+  "triangles": 32000
+ },
+ {
+  "key": "fish",
+  "name": "奶鱼",
+  "label": "奶鱼",
+  "id": "14",
+  "sha256": "af189951a4ec2b7043f2188054b2e4d38edee0e1a477d701f53b9bf7050ff60e",
+  "triangles": 32000
+ },
+ {
+  "key": "chicken",
+  "name": "奶鸡",
+  "label": "奶鸡",
+  "id": "09",
+  "sha256": "fa35aa9d3328b5e0930170b98ba5c7f4962ffde5907998431688a91d5075d751",
+  "triangles": 32000
+ },
+ {
+  "key": "egg",
+  "name": "奶蛋",
+  "label": "奶蛋",
+  "id": "04",
+  "sha256": "a883721faf5ae0c33970aea827319c30d780f43c41460f80fb1550758de6e870",
+  "triangles": 32000
+ },
+ {
+  "key": "bottle",
+  "name": "奶瓶",
+  "label": "奶瓶",
+  "id": "16",
+  "sha256": "3f54ed1ea151fd3dbc31578627be1c9e572f7b7476254263a670f57dfa385a74",
+  "triangles": 32000
+ },
+ {
+  "key": "kangaroo",
+  "name": "肥嘟嘟袋鼠",
+  "label": "袋鼠",
+  "id": "18",
+  "sha256": "eda994faa2e557311dbe003eb8fb54e99eed0fb84f399283a308f6e1d9365dd2",
+  "triangles": 32000
+ },
+ {
+  "key": "soy",
+  "name": "豆奶",
+  "label": "豆奶",
+  "id": "12",
+  "sha256": "9cd90edcd2bad1db0aedad4cc8132d619001e31d558b754bbe27550bb62ca2c6",
+  "triangles": 32000
+ },
+ {
+  "key": "poop",
+  "name": "奶屎",
+  "label": "奶屎",
+  "id": "11",
+  "sha256": "235e2888efdd1ec00e7e7c5afb12711c701cc927a345e4e9483140e615f43a08",
+  "triangles": 32000
+ }
+]

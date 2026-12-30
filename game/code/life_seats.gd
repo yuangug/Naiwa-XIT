@@ -3,6 +3,7 @@ const Places=preload("res://code/life_places.gd")
 const SHADE=[[116.778,-70.281],[122.44,-69.57],[120.137,-64.392],[114.763,-64.531],[119.029,-58.735]]
 const DOME=[[113.712,-118.157],[122.456,-118.035],[112.61,-131.637],[123.584,-131.183],[112.573,-137.344],[123.442,-136.941],[112.594,-142.916],[123.355,-142.611]]
 const CELL=6.
+var red_rows=[]
 var cells={}
 var counts={}
 var current={}
@@ -18,6 +19,7 @@ func add(tag,position,direction,table=Vector3.INF,n=0):
 	var k=bucket(position)
 	if not cells.has(k):cells[k]=[]
 	cells[k].append({"kind":tag,"pos":position,"dir":direction,"table":table,"num":n})
+	if tag=="seat":red_rows.append(cells[k].back())
 	counts[tag]=int(counts.get(tag,0))+1
 func spot(x,y,z):
 	return Places.LIB+Places.X*x+Places.Y*y+Vector3.UP*z
@@ -127,7 +129,7 @@ func nearest(p):
 				if tag in ["pod","shade"]:range_m=6.52
 				if tag=="stand":range_m=2.25
 				if absf(d.y-.387)>(.64 if tag!="stand" else .95):continue
-				var dist=d.length_squared()
+				var dist=(d-Vector3.UP*.392).length_squared() if tag=="seat" else d.length_squared()
 				if dist>score or dist>range_m*range_m:continue
 				if tag not in ["seat","pod","shade","stand"] and game.campus.cast(p+Vector3.UP*1.11,item.pos+Vector3.UP*.62,256):continue
 				hit=item;score=dist
@@ -167,7 +169,8 @@ func sit(item):
 		var room=cam.ray_distance(from,from-aim*distance)
 		if room>longest:longest=room;view=az
 		if room>=distance-.05:break
-	cam.align(view,pitch)
+	if item.kind=="seat" and cam.on_foot_eyes:view=h.heading;pitch=-.149
+	cam.align(view,pitch,not (item.kind=="seat" and prior[4]))
 	cam.zoom=zoom
 	cam.step(.016,true)
 	idle(.01)
@@ -198,3 +201,23 @@ func leave():
 	cam.align(prior[0],prior[1],false)
 	current={}
 	prior.clear()
+
+# Arrow keys only. WASD, jump and U keep their existing get-up behaviour.
+func shift_seat(key):
+	if not enabled or current.get("kind","")!="seat":return false
+	if key not in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:return false
+	var i=int(current.num)-1
+	var col=i%22+int(key==KEY_RIGHT)-int(key==KEY_LEFT)
+	var band=floori(i/22.)%3+int(key==KEY_DOWN)-int(key==KEY_UP)
+	if col<0 or col>21 or band<0 or band>2:
+		game.ui.notice("已到这一组的边缘　·　U 起身走到过道",1.3)
+		return true
+	var next=red_rows[floori(i/66.)*66+band*22+col]
+	if next.get("occupied",false):
+		game.ui.notice("这个座位有人",1.4)
+		return true
+	current=next
+	game.player.position=current.pos+Vector3.UP*.009
+	game.cam.step(.016,true)
+	game.ui.notice(Places.seat_tag(current.num)+"　·　方向键换座　·　U 起身",1.7)
+	return true

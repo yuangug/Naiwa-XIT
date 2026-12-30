@@ -25,7 +25,7 @@ void vertex(){
 	kind=int(UV.x+.5);
 }
 void fragment(){
-	if(abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.037 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.141 && world.y<reflection_clip.w-.029)discard;
+	if((CAMERA_VISIBLE_LAYERS & 262144u)!=0u && abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.037 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.141 && world.y<reflection_clip.w-.029)discard;
 	vec2 p=world.xz;
 	float d=length(VERTEX);
 	float fade=smoothstep(580.,4130.,d);
@@ -83,14 +83,15 @@ void fragment(){
 		float side=dot(vec2(wn.z,-wn.x),p);
 		vec2 cells=vec2(side*.358,world.y*(kind==13?.213:.301));
 		vec2 v=fract(cells);
-		float lit=smoothstep(.43,.71,hash2(floor(cells)+floor(p*.003)));
+		float lift=1.-step(1.1,mod(cells.x,14.));
+		float lit=.046+.32*lift+.251*step(4.6,mod(floor(cells.y)+floor(cells.x/7.),6.));
 		float frame=step(.162,v.x)*step(.25,v.y)*step(v.x,.834)*step(v.y,.842)*(1.-step(.66,abs(wn.y)));
 		float band=1.-step(.069,v.y);
 		base=kind==11?vec3(.527,.489,.425):kind==12?vec3(.342,.315,.287):vec3(.246,.322,.372);
 		base*=.782+.21*layer(p*.018)+band*.213;
 		base=mix(base,vec3(.049,.09,.125)*(.82+lit*.32),frame);
 		base=mix(base,vec3(.281,.304,.313),step(.64,abs(wn.y))*.79);
-		lamps+=vec3(.982,.674,.339)*night*frame*lit;
+		lamps+=mix(vec3(.982,.658,.307),vec3(.694,.868,.931),lift)*night*frame*lit;
 		shine=.82-frame*.45;
 	}else if(kind==14){
 		vec2 slab=abs(fract(p*vec2(1.31,2.62))-.5);

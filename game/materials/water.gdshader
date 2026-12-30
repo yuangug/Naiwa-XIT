@@ -80,6 +80,7 @@ vec3 fallback(vec3 v){
 	vec3 sky=mix(sky_rim,sky_cap,pow(y,.519));
 	return mix(sky,vec3(.008,.023,.065)+vec3(.056,.085,.157)*pow(1.-y,4.),night);
 }
+#include "res://materials/ring.gdshaderinc"
 void fragment(){
 	vec2 p=wp.xz;
 	float distance_m=distance(wp,CAMERA_POSITION_WORLD);
@@ -99,6 +100,11 @@ void fragment(){
 	normal_slope+=vec2(cos(p.x*3.56+p.y*1.41+flow*2.17),sin(p.y*4.58-p.x*2.27-flow*2.46))*.015;
 	normal_slope*=breeze*(basin==4?.37:(basin==3?.542:1.01))*(.56+.44*reach);
 	float foam=0.;
+	if(rain_flux>.004 && distance_m<31.){
+		vec3 rain_rings=shower_wave(p)*rain_flux*(1.-smoothstep(10.,31.,distance_m));
+		normal_slope+=rain_rings.xy*.104;
+		foam+=rain_rings.z*.116;
+	}
 	for(int i=0;i<count;i++){
 		vec4 e=events[i];
 		vec2 delta=p-e.xy;
@@ -198,6 +204,15 @@ void fragment(){
 	if(underside)color=mix(floor_color,deep,.478);
 	if(abs(geom.y)<.51)color=mix(refracted,spec,.173);
 	color=mix(color,sky,(1.-exp(-distance_m*.00094))*.672);
+	if(night>.01 && basin==3){
+		vec2 delta=p-vec2(35.512,109.459);
+		float radius=length(delta);
+		float arc=atan(delta.y,delta.x);
+		float nodes=pow(max(.0,cos(arc*28.)),8.);
+		float r0=radius+.032*sin(arc*15.+TIME*2.2)-3.62;
+		float led=(.065+2.26*nodes)*exp(-r0*r0*121.)+.097*exp(-r0*r0*5.);
+		color+=vec3(.467,.038,1.)*led*night;
+	}
 	ALBEDO=max(vec3(.001),color);
 	ALPHA=1.;
 }

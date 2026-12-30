@@ -23,6 +23,8 @@ instance uniform vec4 scorch_b=vec4(0.);
 uniform float damp=0.;
 #include "res://materials/interior_light.gdshaderinc"
 #include "res://materials/moving_walk.gdshaderinc"
+#include "res://materials/windows.gdshaderinc"
+#include "res://materials/spill.gdshaderinc"
 varying vec3 p;
 varying vec3 wn;
 varying flat int finish;
@@ -37,14 +39,17 @@ uniform float overcast=0.;
 #include "res://materials/axis_finish.gdshaderinc"
 #include "res://materials/surface_map.gdshaderinc"
 #include "res://materials/field_finish.gdshaderinc"
+#include "res://materials/puddles.gdshaderinc"
 void vertex(){
 	p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	wn=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 	finish=int(UV.x+.5);
 }
 uniform vec4 reflection_clip=vec4(0.,-999.,0.,-999.);
+uniform vec4 puddle_clip=vec4(0.,-999.,0.,-999.);
 void fragment(){
-	if(abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && p.y<reflection_clip.w-.024)discard;
+	if((CAMERA_VISIBLE_LAYERS & 262144u)!=0u && abs(CAMERA_POSITION_WORLD.y-puddle_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,puddle_clip.xz)<.13 && p.y<puddle_clip.w)discard;
+	if((CAMERA_VISIBLE_LAYERS & 262144u)!=0u && abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && p.y<reflection_clip.w-.024)discard;
 	vec3 rgb=COLOR.rgb;
 	vec3 n=normalize(wn);
 	if(dot(NORMAL,VIEW)<0.)NORMAL=-NORMAL;
@@ -133,6 +138,34 @@ void fragment(){
 				r=mix(r,.911,edge);
 			}
 		}
+	}else if(finish==27){
+		// Inlaid paving is already tessellated by stone. Do not project a competing tile grid.
+		vec3 tile_sample=texture(fabric_color,vec3(uv*.72,13.)).rgb;
+		float value=dot(tile_sample,vec3(.24,.62,.14));
+		float fleck=clamp(value-.275,-.215,.322);
+		rgb*=1.+fleck*.39;
+		r=mix(.616+fleck*.281,.283,damp);spec=.326;
+		vec3 tg=fabric_tangent(n);
+		vec2 micro=texture(fabric_bump,vec3(uv*.72,13.)).rg*2.-1.;
+		NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(tg*micro.x+cross(n,tg)*micro.y)*(.167*(1.-smoothstep(14.,46.,d))));
+	}else if(finish==28){
+		r=.314;spec=.462;
+		float edge=pow(1.-clamp(abs(dot(NORMAL,VIEW)),0.,1.),4.);
+		rgb=mix(rgb,vec3(.79,.416,.355),.053*edge);
+	}else if(finish==29){
+		// Match the three packed stone scans by the original linear swatch.
+		float layer=rgb.r<.34?18.:(rgb.r-rgb.g<.054?17.:16.);
+		vec3 rock=texture(fabric_color,vec3(uv/.642,layer)).rgb;
+		rgb=mix(rgb,rock,.964);
+		r=.785;spec=.271;
+		vec3 tg=fabric_tangent(n);
+		vec2 tooth=texture(fabric_bump,vec3(uv/.642,13.)).rg*2.-1.;
+		NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(tg*tooth.x+cross(n,tg)*tooth.y)*(.35*(1.-smoothstep(8.,32.,d))));
+	}else if(finish==30){
+		float glint=.5+.5*sin(dot(p,vec3(1.17,2.84,.61))*7.+TIME*3.2);
+		rgb*=.84+.20*glint;
+		r=.166+.12*glint;spec=.53;
+		em+=rgb*(.042+.06*glint);
 	}else if(finish==3){
 		vec2 loc=lib_plane(p.xz-vec2(-93.129,73.4));
 		float facing=clamp(abs(dot(NORMAL,VIEW)),0.,1.);
@@ -199,6 +232,10 @@ void fragment(){
 		rgb*=mix(1.,contact,.607);
 	}
 	settle(finish,p,n,d,rgb,r,spec);
+	if(night>.001)campus_lamps(p,n,finish,rgb,em);
+	if(rainfall>.0001 && d<196. && abs(n.y)>.94 && finish!=8 && finish!=3 && UV.y<.015){
+		wet_surface(p,n,CAMERA_POSITION_WORLD,mat3(VIEW_MATRIX),finish,d,rgb,r,spec,NORMAL,em);
+	}
 	if(scorch_a.w>0.){
 		float near_cut=max(scorch_a.w-distance(p,scorch_a.xyz),scorch_b.w-distance(p,scorch_b.xyz));
 		if(near_cut>-.68){

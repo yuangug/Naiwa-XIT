@@ -41,7 +41,7 @@ void fragment(){
 			}
 		}
 	}
-	if(abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && scene_point.y<reflection_clip.w-.024)discard;
+	if((CAMERA_VISIBLE_LAYERS & 262144u)!=0u && abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && scene_point.y<reflection_clip.w-.024)discard;
 	if(break_y>=0.){
 		if(local_p.y<break_y)discard;
 		vec3 ray=sight.xyz-CAMERA_POSITION_WORLD;

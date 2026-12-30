@@ -1,0 +1,30 @@
+services:
+  game:
+    build: .
+    environment:
+      XIT_PROXY: "1"
+      XIT_WEB_GIB: "${XIT_WEB_GIB:-140}"
+      XIT_ROOM_GIB: "${XIT_ROOM_GIB:-15}"
+    restart: unless-stopped
+    volumes:
+      - rooms:/app/state
+    expose:
+      - "8787"
+  front:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - game
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env to your hostname}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certs:/data
+      - config:/config
+volumes:
+  rooms:
+  certs:
+  config:

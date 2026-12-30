@@ -1,19 +1,34 @@
-# 奶蛙游厦工 3.7.1
+# 奶蛙游厦工 3.8.3 · 晴雨校园
 
-厦门工学院校园的个人非商业漫游游戏，使用 Godot 4.8 制作。3.7.1 调整了树干、灌木、树冠落地和石材的碰撞音效。
+厦门工学院校园漫游与多人游戏，使用 Godot 4.8 制作。个人非商业作品，部分建筑、植被和室内细节依据照片估建。
 
-## Windows 版
+[下载 Windows x64 版](https://github.com/yuangug/Naiwa-XIT/releases/download/v3.8.3/Naiwa-XIT.exe) · [香港服网页游玩](https://35.215.140.71/) · [操作说明](docs/玩法说明.txt) · [版本与校验文件](https://github.com/yuangug/Naiwa-XIT/releases/tag/v3.8.3)
 
-前往 [v3.7.1 Release](https://github.com/yuangug/Naiwa-XIT/releases/tag/v3.7.1) 下载 Windows x64 版 EXE 和说明包。双击 EXE 即可启动。模型、贴图和音效已内嵌。说明包包含完整署名和 OSM 数据。
+## 一起看雨
 
-按 Tab 切换漫游和沙盒，按 2 切到跑车，按 3 切到推土机，按 R 复原沙盒。[完整玩法说明](docs/玩法说明.txt)
+让一位玩家创建房间，其他人从列表、房间码或邀请链接加入。建议全员使用 3.8.3，已打开的网页请刷新。香港服使用临时地址。
 
-## Godot 源码
+- 房主按 **T** 轮换晴日、夕照、多云、阵雨、夜雨、夜游。按 **英文逗号** 单独切换降雨，保留当前时段。手机从暂停菜单切换。
+- 房间同步时段、降雨、地面湿度和积水进度。雨停后石板逐渐变干。**R** 复原沙盒时保留天气。
+- 房主离开沙盒后，服务器把控制权交给仍在房间的玩家。对战仍沿用房主退出后结束对局的规则。
+- 单人模式各自调节。日常漫游可按 **F12** 到太极广场，靠近红椅按 **U** 坐下。
 
-[Godot 工程入口](game/project.godot) 位于 game 目录。这里包含 3.7.1 的游戏脚本、场景、着色器、配置、结构化数据和调试工具。直接克隆后可查看源码。要在 Godot 编辑器中运行或重新导出，需要先补齐本地开发资产。
+## 源码与模型
 
-将原 3.7.1 开发工程 editions/Game371/game 中的 campus、art、actors、sound 和 vehicles 目录合并到克隆的 game 目录，保留原始资源的目录结构及导入设置。使用 Godot 4.8 打开工程，安装对应的 Windows 导出模板。在仓库根目录创建 build 目录，然后使用 Windows Desktop 预设导出。
+| 目录 | 内容 |
+| --- | --- |
+| [game](game) | Windows 工程、玩法、交互、联机、着色器与调试工具 |
+| [web](web) | 电脑浏览器工程，包含分块加载与网页联机桥接 |
+| [mobile](mobile) | 移动浏览器工程，包含触控输入和移动端渲染 |
+| [server](server) | Node.js 服务、SQLite、房间与对战协议、网站前端及验证程序 |
+| [docs](docs) | 玩法、来源、资源清单与 OpenStreetMap 说明 |
+
+Windows 版已内嵌运行所需模型、贴图和音效。源码仓库包含脚本、场景入口、着色器、配置与校园布局数据。**未单独提供 Blender 母版、GLB 模型、导入资源、贴图、声音和打包数据块。** 直接克隆适合阅读源码。重新运行或导出需要同版本的本地资产。[各端资源分类与数量](docs/resources.json)
+
+在有资产的开发环境中，分别把原始 3.8.3 工程的资源及导入设置按相对路径合并到对应客户端，保留仓库中的脚本。用 Godot 4.8 打开各自的 `project.godot`。Windows 工程使用 Windows Desktop 预设。两个网页工程使用 Web 预设，需在 `templates/` 放入对应的无线程模板，或在编辑器指定本机路径。网页服务还需要匹配的资源清单、着色器预热数据与分块文件，详见[服务说明](server/README.md)。
 
 ## 署名
 
-奶蛙模型由 sheepbooy 制作，按 CC BY-NC 4.0 使用。学校名称和标识用于校园场景复原。本项目为个人非商业作品。[资产与许可说明](game/credits/about.txt) · [OpenStreetMap 数据说明](docs/Roads.txt)
+奶蛙模型由 sheepbooy 制作，按 CC BY-NC 4.0 使用。其他模型、纹理、音效、字体、引擎及道路数据分别遵循其授权。雨声为本项目用 Sound 生成的环境声。
+
+[完整素材来源](docs/credits.txt) · [道路数据说明](docs/Roads.txt) · [说明与署名包](https://github.com/yuangug/Naiwa-XIT/releases/download/v3.8.3/Naiwa-XIT-3.8.3-docs.zip)

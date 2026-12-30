@@ -160,7 +160,7 @@ func action_label():
 	if here=="library" and loan>=0:return "阅读或归还  ·  "+P.BOOKS[loan][0]
 	if here=="pump":return "关闭喷泉" if game.campus.water.jets_on else "开启喷泉"
 	if here=="chat":return "和同学打招呼"
-	if here=="seat" and not nearby.is_empty():return "坐下  ·  红椅 %02d"%nearby.num
+	if here=="seat" and not nearby.is_empty():return "坐下  ·  "+P.seat_tag(nearby.num)
 	if here in P.FOOD and not meal.is_empty() and not nearby.is_empty():return "坐下用餐"
 	if here in ["shade","pod"] and not nearby.is_empty():return "坐在花桌旁" if here=="shade" else "坐进阅读舱"
 	return by_key[here][3] if by_key.has(here) else ""
@@ -261,7 +261,8 @@ func sit(where):
 	var txt="U 起身　·　鼠标环看"
 	if not meal.is_empty():txt="餐点已摆好　·　X "+("喝一口" if drinking() else "吃一口")
 	elif loan>=0 or here in ["shade","pod"]:txt="Z 打开书页　·　U 起身"
-	game.ui.notice(txt,1.95)
+	if here=="seat":txt=P.seat_tag(where.num)+"　·　方向键换座　·　U 起身"
+	game.ui.notice(txt,2.56 if here=="seat" else 1.95)
 func leave_seat():
 	seats.leave()
 	game.sound.play("swish",-22.,1.15)
@@ -611,6 +612,9 @@ func key(code):
 			guide_open()
 			return true
 		if game.show!="" or not available():return false
+		if seats.shift_seat(code):
+			props.update(self,0.)
+			return true
 		if code==KEY_U:
 			if stay>0.:end_study(false)
 			else:interact()

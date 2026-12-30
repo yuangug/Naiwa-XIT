@@ -3,6 +3,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D bark_relief : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform vec3 key_dir=vec3(.69,.61,.38);
 uniform float daylight=1.;
+uniform sampler2D night_map : filter_linear,repeat_disable;
 varying flat float whitewash;
 varying flat float crown_tone;
 uniform sampler2D canopy : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
@@ -50,6 +51,8 @@ void vertex(){
 		facing_weight=smoothstep(card==2?.37:.23,card==2?.60:.51,angle);
 		if(facing_weight<.004)VERTEX=vec3(0.);
 	}
+	float foliage_range=reach*clamp(height*.131,.42,1.21);
+	if(break_y<0. && ((mode==2 && dist<foliage_range-.005) || (mode!=2 && dist>=foliage_range+.005))) VERTEX=vec3(0.);
 	vec3 wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	scene_point=wp;
 	if(mode==1){
@@ -76,7 +79,7 @@ void fragment(){
 			}
 		}
 	}
-	if(abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && scene_point.y<reflection_clip.w-.024)discard;
+	if((CAMERA_VISIBLE_LAYERS & 262144u)!=0u && abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && scene_point.y<reflection_clip.w-.024)discard;
 	float lod=reach*clamp(height*.131,.42,1.21);
 	if(break_y>=0.){
 		if(local.y<break_y) discard;
@@ -161,6 +164,10 @@ void fragment(){
 		float through=pow(max(0.,dot(mat3(VIEW_MATRIX)*key_dir,-VIEW)),3.);
 		float rim=(.037+.156*vein+.197*through)*(mode==1?1.:.54);
 		EMISSION=base*mix(.034,rim,daylight)*vec3(1.108,1.,.69);
+	}
+	if (daylight<.41 && scene_point.y<12.){
+		vec3 bounce=textureLod(night_map,(scene_point.xz+vec2(640.,416.))/vec2(1280.,800.),0.).rgb;
+		EMISSION+=base*bounce*bounce*(1.-smoothstep(.0,.41,daylight))*(1.-smoothstep(3.7,11.,scene_point.y))*1.33;
 	}
 	ALBEDO=base;
 	ALPHA=a;

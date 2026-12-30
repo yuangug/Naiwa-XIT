@@ -9,18 +9,23 @@ const GROUPS=[
 	["主图书馆","镜池与挑廊","l_entry",["l_entry","l_foyer","l_koi","l_landing","l_reading","l_verge"]],
 	["至未园","孔子广场","l_avenue",["l_monument","l_teacher","l_flight","l_avenue","l_thinker"]],
 	["怀德大厦","实验楼与连廊","l_bay",["l_lab","l_lightwell","l_hall","l_labroom","l_link"]],
-	["一号场周边","运动区","l_north_bend",["row_seats","strip_bend","track_bend","track_foot","track_strip"]],
+	["一号场周边","运动区","l_north_bend",["strip_bend","track_bend","track_foot","track_strip"]],
 	["书院街巷","生活区","l_rear_lane",["yd_east","lane_stone","lane_exam","lane_cross","lane_shops","tea_alley"]],
 	["书吧与音乐港","中轴","l_music_cafe",["xit_shade","xit_pod","zx_link","music_door","port_arch","port_cafe"]],
 	["景观长廊","园林","l_engine_pond",["baishu","tianlu","tongzhou","gear_water","tiangong","alumni"]],
-	["问津园","二号门","l_wen_bridge",["wen_west","wen_link","wen_sail","wen_rest","wen_east"]]
+	["问津园","二号门","l_wen_bridge",["wen_west","wen_link","wen_sail","wen_rest","wen_east"]],
+	["太极广场","至善楼前","rc_tairaked",["row_seats","rc_pattern","rc_steps","rc_field"]],
+	["日新大厦","博物馆","rc_museum2",["rc_museum","rc_door","rc_rx","rc_rxin","rc_east"]],
+	["明德大厦","西区书院","rc_mdfront",["rc_mdwest","rc_md","rc_mdcourt","rc_west","rc_opp"]],
+	["音乐港","学生交流","rc_musicgate",["rc_music","rc_concert","rc_student","rc_bridge","rc_expo"]],
+	["天鹭园","林间步道","rc_bankway",["rc_stone","rc_pool","rc_platform","rc_tong","rc_bai","rc_work"]]
 ]
 const PRECINCT=["l_verge","l_entry","l_monument","l_lab","l_link","l_koi","l_avenue"]
 func switch_page():
-	column=5 if column<5 else (8 if column<8 else 0)
+	column=5 if column<5 else (8 if column<8 else (13 if column<13 else 0))
 	row=0
 const STREET=["hd_strip","track_strip","yd_arch","yd_east","a_rice","a_pit","tea_alley","west_step"]
-const TRAIL=["row_seats","strip_bend","track_bend","track_foot","lane_stone","lane_exam","lane_cross","lane_shops","xit_shade","xit_pod","zx_link","music_door","port_arch","port_cafe","baishu","tianlu","tongzhou","gear_water","tiangong","alumni","wen_west","wen_link","wen_sail","wen_rest","wen_east"]
+const TRAIL=["row_seats","rc_pattern","rc_steps","rc_field","rc_museum","rc_door","rc_rx","rc_rxin","rc_east","rc_mdwest","rc_md","rc_mdcourt","rc_west","rc_opp","rc_music","rc_concert","rc_student","rc_bridge","rc_expo","rc_stone","rc_pool","rc_platform","rc_tong","rc_bai","rc_work","strip_bend","track_bend","track_foot","lane_stone","lane_exam","lane_cross","lane_shops","xit_shade","xit_pod","zx_link","music_door","port_arch","port_cafe","baishu","tianlu","tongzhou","gear_water","tiangong","alumni","wen_west","wen_link","wen_sail","wen_rest","wen_east"]
 func visit_trail(g):
 	var backward=Input.is_key_pressed(KEY_SHIFT)
 	var base=TRAIL.find(active)
@@ -153,6 +158,7 @@ func go(g,key,food_view=false)->bool:
 	g.player.set_spawn(result[0],result[1],0)
 	g.route.current(result[0]);g.active_slot=g.route.closest
 	g.cam.align(result[1],result[2])
+	if key.begins_with("rc_") or key=="row_seats":g.cam.on_foot_eyes=true
 	g.cam.zoom=.84;g.cam.step(.016,true)
 	illuminate(g.cam.position,true)
 	g.ui.notice(q.label+"    ·    H 人眼视角    /    I 选地点",2.62)

@@ -25,7 +25,7 @@ void vertex(){
 	threshold=.354+.661*smoothstep(radius*.68,radius,distance(home,CAMERA_POSITION_WORLD)+COLOR.a*1.423);
 }
 void fragment(){
-	if(abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && scene_point.y<reflection_clip.w-.024)discard;
+	if((CAMERA_VISIBLE_LAYERS & 262144u)!=0u && abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && scene_point.y<reflection_clip.w-.024)discard;
 	if(distance(CAMERA_POSITION_WORLD,view_eye)<.129){
 		vec3 delta=scene_point-view_eye;
 		vec3 aim=view_target.xyz-view_eye;

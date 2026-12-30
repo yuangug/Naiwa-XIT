@@ -1,0 +1,35 @@
+/* Keep statistics clear of the control rail and the launch controls. */
+#landing header{position:relative;z-index:3}
+#presence{display:inline-flex;align-items:center;gap:9px;min-height:41px;padding:0 18px;border-radius:28px;color:#e3f3ed;font-size:14px;background:#092923df;border:1px solid #b7ebdd38;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+#presence:hover,#presence:focus-visible,#presence[aria-expanded=true]{background:#193e39;border-color:#93f2ce95}
+#presence .point{width:7px;height:7px;border-radius:50%;background:#aebecc;flex:none}
+#presence.count-live .point{background:#91f1cf;box-shadow:0 0 0 4px #9bf4ce15}
+#presence strong,#play-counts b{color:#97f7d5;font-size:1.12em;font-weight:700}
+#presence .launches{border-left:1px solid #beded844;margin-left:6px;padding-left:15px}
+#presence #launch-value{color:#ffdf84}
+#play-counts{position:absolute;top:calc(100% + 11px);left:50%;transform:translateX(-50%);width:min(325px,88vw);padding:17px 20px;border:1px solid #b7ebdd4f;border-radius:19px;background:#092524f7;box-shadow:0 15px 50px #07120d66;color:#fffcf0;line-height:1.55;font-size:14px}
+#play-counts{max-height:calc(100dvh - 90px);overflow-y:auto}
+#play-counts div{display:flex;align-items:center;justify-content:space-between;padding:4px 0}
+#play-counts p{border-top:1px solid #b4e3cf44;margin:9px 0 0;padding-top:10px;font-size:12px;color:#bde0d5}
+@media(max-width:1030px){
+ #presence{gap:7px;padding:0 14px;min-height:37px;font-size:13px}
+ #presence .launches{display:none}
+}
+@media(max-width:785px){#landing header .badge>i,#landing header .badge>span{display:none}}
+@media(max-width:495px){
+ #landing header #pc-info span{display:none}
+ #landing header #pc-info{padding:0;width:36px;justify-content:center}
+ #landing header .badge{gap:6px}
+ #landing header .badge b{font-size:14px;white-space:nowrap}
+ #presence{padding:0 10px;gap:6px;min-height:34px;font-size:12px}
+}
+@media(max-width:370px){
+ #landing header .badge b{display:none}
+ #landing header #pc-info span{display:none}
+ #landing header #pc-info{width:auto;padding:0 9px}
+}
+@media(max-width:332px){#landing header #pc-info span{display:none}}
+@media(max-height:370px){
+ #play-counts{padding:11px 14px}
+ #play-counts div{padding:0}
+}

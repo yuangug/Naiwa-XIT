@@ -1,0 +1,16 @@
+*
+!server.mjs
+!quota.mjs
+!sqlite.mjs
+!rooms.mjs
+!schema.sql
+!directory.sql
+!public/
+!public/**
+!blocks/
+!blocks/**
+!battle.mjs
+!battle382.mjs
+!rooms382.mjs
+!sqlite382.mjs
+!presence.mjs

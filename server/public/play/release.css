@@ -1,0 +1,141 @@
+/* Public launcher. The playable scene stays completely out of this layout. */
+.top-actions,.win-heading,.win-actions,.win-gold,.win-more,.quick-play,.after-failure{display:flex;align-items:center}
+.top-actions{gap:clamp(8px,1vw,18px)}
+#pc-info,#pc-close,.top-actions .icon{background:#092623c9;color:#fffbed;border:1px solid #e5fff444}
+#pc-info{height:46px;padding:0 18px;border-radius:40px;line-height:1.1;font-size:15px;backdrop-filter:blur(14px)}
+#pc-info:hover,#pc-close:hover,.top-actions .icon:hover{background:#194b40;color:var(--gold)}
+#pc-info svg{font-size:16px;color:var(--mint)}
+.pc-primary .shade{background:linear-gradient(90deg,rgba(4,22,20,.95),rgba(4,22,20,.76) 24%,rgba(3,18,16,.18) 56%,transparent 74%),linear-gradient(0deg,rgba(5,21,21,.8),transparent 25%,transparent 83%,rgba(3,16,14,.28))}
+.pc-primary .maincopy{width:min(490px,44vw);margin:1.5vh 0}
+.pc-primary h1{font-size:clamp(56px,min(6.8vw,11.4vh),104px);margin:.11em 0 .15em -.044em}
+.pc-primary #pitch{font-size:clamp(15px,1.17vw,19px);line-height:1.55;color:#f2fffa}
+.exe-row{margin:clamp(18px,3.1vh,34px) 0 0}
+.win-gold{color:#10362d;background:#ffd259;border:1px solid #ffe197;gap:16px;box-shadow:0 6px 20px #102b2138,inset 0 1px #fff3;border-radius:16px;padding:0 23px;font-weight:800;transition:background-color .15s,box-shadow .15s,transform .15s}
+.exe-row .win-gold{min-height:clamp(74px,10.1vh,98px);padding-block:10px;text-align:left;line-height:1.35}
+.win-gold b{display:block;font-size:clamp(21px,1.64vw,27px);letter-spacing:.02em}
+.win-gold small{display:block;margin-top:3px;font-size:clamp(12px,.88vw,15px);font-weight:600;color:#344b38}
+.exe-row svg:first-child{width:32px;height:32px;stroke-width:2.15}
+.exe-row svg:last-child{width:24px;height:24px;margin-left:auto;transition:transform .16s}
+.win-gold:hover{color:#10362d;background:#ffdf84;box-shadow:0 8px 26px #f8c64930;text-decoration:none}
+.win-gold:hover svg:last-child{transform:translate(2px,-2px)}
+.win-gold:active{transform:translateY(1px)}
+.quick-play{gap:15px;color:#cdf2e8;font-weight:650;font-size:14px;letter-spacing:.055em;margin:clamp(16px,3.2vh,32px) 0 13px}
+.quick-play i{flex:auto;height:1px;background:linear-gradient(90deg,#f0fffa4a,#e2fff617)}
+.pc-primary #entry .choices{gap:14px;margin:0}
+.pc-primary #entry .choices button{border-radius:14px;min-width:0;height:clamp(52px,7.55vh,72px);font-size:clamp(18px,1.4vw,23px)}
+.pc-primary #create{background:#93eed3;color:var(--ink);flex:1.23}
+.pc-primary #create:hover{background:#bbf7e7;box-shadow:0 5px 22px #a5ffe236}
+.pc-primary #browse{background:#0a241fe0;flex:1}
+.pc-primary #browse:hover{background:#17483f}
+.pc-primary .more{margin-top:clamp(7px,1.44vh,17px)}
+.pc-primary .maincopy:has(#entry[hidden]){margin:0}
+#pc-download{color:#fffbed;padding:34px;width:min(514px,94vw);max-height:min(90dvh,710px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #e1ffe83d;border-radius:24px;background:linear-gradient(155deg,#173f38,#0b2925 68%);box-shadow:0 24px 72px #0007}
+#pc-download .win-badge{display:grid;place-items:center;width:50px;height:50px;flex:none;background:var(--mint);color:#0e372f;border-radius:14px;font-size:23px}
+.win-heading{gap:16px}
+.win-heading h2{margin:0;font-size:25px;font-weight:800;line-height:1.35}
+.win-heading small{display:block;font-size:14px;color:#bedbd3;margin-top:5px}
+#pc-close{margin-left:auto;width:40px;height:40px;flex:none}
+#pc-download p{line-height:1.8;color:#e8f8f1;font-size:16px;margin:22px 0}
+#pc-download #win-invite{padding:10px 14px;border-radius:10px;background:#ffffff0f;margin-top:-10px}
+#win-invite b{letter-spacing:.09em;color:var(--gold)}
+.win-actions{flex-direction:column;gap:8px}
+.win-actions a,.win-actions button{width:100%;justify-content:center;height:56px;min-height:48px;font-size:18px;gap:10px}
+.win-actions .win-more{font-size:16px;color:var(--mint);font-weight:700;line-height:1.3}
+#win-extra,#copy-fallback{color:#c3ded6;font-size:14px;line-height:1.6;border-top:1px solid #e0fff323;padding-top:16px}
+#copy-fallback{margin-top:12px}
+#release-url{width:100%;font-size:16px;padding:8px;margin-top:6px;border-radius:8px;border:1px solid #e1fff352;background:#1b403b}
+.after-failure{margin-top:16px;color:var(--mint);font-weight:bold;gap:8px;min-height:40px}
+@media(min-width:981px) and (min-height:970px){.pc-primary .maincopy{width:min(550px,44vw)}}
+@media(max-width:980px) and (orientation:landscape){
+ .pc-primary .maincopy{width:min(435px,55vw)}
+ .pc-primary h1{font-size:min(8vw,10vh)}.pc-primary #pitch{font-size:15px}
+}
+@media(orientation:portrait) and (max-width:980px){
+ .pc-primary .maincopy{width:min(100%,500px)}
+ .pc-primary h1{font-size:min(13vw,10vh)}
+ .pc-primary #entry .choices button{font-size:17px}
+ .pc-primary #pitch{font-size:15px}
+ .pc-primary #landing{--y:3.1vh}
+ .pc-primary .shade{background:linear-gradient(0deg,#051d1c 17%,#041b1bbb 63%,#02131222)}
+ .pc-primary .maincopy{margin-top:auto;margin-bottom:2vh}
+}
+@media(max-height:735px) and (orientation:landscape){
+ #landing.pc-primary{--y:3.7vh}
+ .pc-primary h1{font-size:min(7vw,10.4vh);margin-bottom:.09em}
+ .pc-primary .exe-row{margin-top:2.2vh}
+ .exe-row .win-gold{min-height:63px;padding:8px 17px;gap:10px;border-radius:13px}
+ .win-gold b{font-size:19px}.win-gold small{font-size:12px}
+ .quick-play{margin:2.1vh 0 1.35vh;font-size:13px}
+ .pc-primary #entry .choices button{height:max(45px,7.15vh);font-size:17px}
+ .pc-primary .more{margin-top:5px}.pc-primary #pitch{font-size:14px}
+}
+@media(max-height:585px) and (orientation:landscape){
+ #pc-info{font-size:13px;height:36px;gap:7px;padding:0 12px}
+ #pc-info svg{font-size:14px}
+ #pc-download{padding:19px 26px;max-height:94dvh}
+ #pc-download p{margin:12px 0;font-size:14px;line-height:1.55}
+ #pc-download h2{font-size:20px}
+ #pc-download .win-badge{width:41px;height:41px}
+ .win-actions{gap:0}
+ .win-actions a,.win-actions button{font-size:15px;height:43px;min-height:40px;border-radius:11px}
+ #win-extra{font-size:12px;padding-top:8px}
+ .pc-primary .maincopy{margin:0}
+ .pc-primary .edition,.pc-primary #pitch,.pc-primary .quick-play{display:none}
+ .pc-primary .exe-row{margin:1vh 0 2vh}
+ .pc-primary .exe-row .win-gold{min-height:50px;padding:6px 12px}
+ .pc-primary h1{font-size:min(7.2vw,12vh)}
+ .pc-primary .win-gold small{display:none}
+ .pc-primary .win-gold b{font-size:17px}
+ .pc-primary #entry .choices button{height:42px;min-width:0;padding:0 .6em;font-size:15px}
+ .pc-primary #entry .choices{gap:8px}
+ .exe-row svg:first-child{height:22px;width:22px}
+}
+@media(max-width:660px){
+ .badge>span,.badge>i{display:none}
+ #pc-info{height:38px;font-size:13px;gap:6px;padding:0 12px}
+ #pc-download{padding:23px}
+ #pc-download .win-badge{width:40px;height:40px;font-size:20px}
+ .win-heading{gap:10px}.win-heading h2{font-size:18px}
+ .win-heading small{font-size:12px}
+ #pc-download p{font-size:14px}
+ .win-actions button,.win-actions a{height:49px;font-size:15px}
+ .win-actions a.win-more{font-size:14px}
+ .pc-primary .exe-row{margin:14px 0 12px}
+ .pc-primary .exe-row .win-gold{min-height:60px;padding:8px 14px;gap:12px}
+ .pc-primary .exe-row small{font-size:11px}
+ .pc-primary .exe-row b{font-size:17px}
+ .quick-play{margin:10px 0}
+}
+@media(max-width:410px){
+ #pc-download .win-badge{display:none}
+ #pc-download .win-heading{gap:8px}
+ .invited #pitch{font-size:14px}
+ .top-actions{gap:6px}#pc-info{padding:0 10px}
+ .touch #entry .more{gap:9px;font-size:13px}
+ .touch #entry .more i{margin:0 3px}
+}
+@media(max-width:380px),(max-height:356px) and (orientation:landscape){
+ .badge{gap:7px}.badge b{font-size:14px}.badge img{width:29px;height:29px}
+ #pc-info svg{display:none}
+ #landing{--y:12px}
+ .pc-primary #pitch,.pc-primary .quick-play,.pc-primary #note{display:none}
+ .pc-primary #entry .choices button{height:43px;padding:0 .5em;font-size:15px}
+ .pc-primary .exe-row small{display:none}
+ .pc-primary .exe-row .win-gold{min-height:45px}
+}
+@media(max-height:460px) and (orientation:landscape){
+ .touch .maincopy{width:min(460px,56vw);margin-bottom:0}
+ .touch #entry .choices button{padding:0 .8em}
+ .touch .more button{min-height:35px}
+ .touch .pitch{font-size:14px}
+ .touch #entry .choices{margin-top:2.8vh}
+ .touch .badge>i,.touch .badge>span{display:none}
+ #pc-download .win-heading small{margin-top:2px}
+}
+@media(max-width:675px) and (orientation:landscape){
+ .touch #entry .more{font-size:12px;gap:9px}
+ .touch .more i{margin:0 2px}
+ .touch #entry .choices button{font-size:14px;padding:0 .5em}
+ .touch .pitch{font-size:12px}
+ .touch footer #place{display:none}
+}

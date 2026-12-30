@@ -36,3 +36,15 @@
 .env.*
 .DS_Store
 Thumbs.db
+
+# 3.8.3
+*.scn
+*.bin
+*.sqlite*
+*.key
+*.pem
+/templates/
+/server/state/
+/server/blocks/
+/server/public/play/manifest.json
+/server/public/play/phone.json

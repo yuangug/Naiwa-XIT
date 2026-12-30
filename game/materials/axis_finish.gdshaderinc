@@ -32,7 +32,5 @@ void campus_pane(vec3 dir,vec3 surface,vec3 n,float facing,bool near_axis,inout 
 	spec=near_axis?.816:.715;
 	float highlight=pow(max(0.,dot(ray,key_dir)),238.)*.093;
 	glow+=(reflected*fresnel*.368+sky_color*highlight)*(1.-.93*night);
-	float lit=smoothstep(.663,.731,hash(floor(a*vec2(.175,.227))));
-	float blind=1.-.196*step(.756,fract(a.y*.646));
-	glow+=mix(vec3(.019,.041,.066),vec3(.328,.193,.087),lit)*night*(.698+.47*pane)*blind;
+	if(night>.001&&abs(n.y)<.54)glow+=interior383(surface,n,dir,facing,night);
 }

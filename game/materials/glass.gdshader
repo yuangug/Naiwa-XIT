@@ -9,12 +9,13 @@ uniform float overcast=0.;
 uniform float night=0.;
 uniform vec4 reflection_clip=vec4(0.,-999.,0.,-999.);
 #include "res://materials/sky_reflect.gdshaderinc"
+#include "res://materials/windows.gdshaderinc"
 void vertex(){
 	surface_xyz=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	normal_ws=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 }
 void fragment(){
-	if(abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && surface_xyz.y<reflection_clip.w-.024)discard;
+	if((CAMERA_VISIBLE_LAYERS & 262144u)!=0u && abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && surface_xyz.y<reflection_clip.w-.024)discard;
 	if(dot(NORMAL,VIEW)<0.)NORMAL=-NORMAL;
 	vec3 dir=normalize(surface_xyz-CAMERA_POSITION_WORLD);
 	float facing=clamp(abs(dot(NORMAL,VIEW)),0.,1.);
@@ -30,6 +31,7 @@ void fragment(){
 	vec3 tint=mix(COLOR.rgb*.265,transmittance,.758);
 	ALBEDO=tint;
 	EMISSION=sky*(sheen+glint)*(indoor?.265:.51)*(1.-night*.863);
+	if(!indoor && night>.001 && abs(normal_ws.y)<.51)EMISSION+=interior383(surface_xyz,normalize(normal_ws),dir,facing,night)*1.29;
 	ROUGHNESS=indoor?.106:.083+overcast*.032;
 	METALLIC=indoor?.035:.193;
 	SPECULAR=indoor?.588:.815;

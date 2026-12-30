@@ -1,5 +1,8 @@
 extends Node3D
+var presence=preload("res://code/br_presence.gd").new()
+var battle=preload("res://code/br_match.gd").new()
 
+var updates=preload("res://code/release_check.gd").new()
 var life=preload("res://code/campus_life.gd").new()
 var tour=preload("res://code/walk_tour.gd").new()
 const Campus = preload("res://code/campus.gd")
@@ -19,6 +22,7 @@ var ui
 var sound
 var show="home"
 var origin_panel="home"
+var room=preload("res://code/online.gd").new()
 var preferred=false
 var coach=0.
 var photo=false
@@ -31,6 +35,7 @@ var active_slot=0
 var city_start=-1
 var chosen_actor=0
 var active_time=0
+var weather=preload("res://code/weather.gd").new()
 var detail=1
 var home_i=0
 var auto_timer=0.
@@ -81,6 +86,8 @@ func _ready():
 	ui.progress=.266;ui.progress_label="加载建筑、道路和坡地"
 	await get_tree().process_frame
 	campus.build()
+	add_child(weather)
+	weather.setup(self)
 	tour.setup(campus)
 	campus.settings(detail)
 	ui.progress=.721;ui.progress_label="准备奶蛙和载具"
@@ -109,14 +116,24 @@ func _ready():
 	campus.water.acoustic.connect(sound.at)
 	arena.quiet_scene.connect(sound.silence_debris)
 	route.stamped.connect(stamped)
+	arena.place_props()
 	ui.progress=1.;ui.progress_label="准备完成"
 	home()
 	for n in 4:await get_tree().process_frame
 	ui.connect_scene()
 	loaded=true
+	room.attach(self)
+	add_child(presence);presence.setup(self)
+	add_child(battle);battle.setup(self,false)
+	updates.attach(self)
 	print("PLAYABLE in ",Time.get_ticks_msec()-start_ms," ms | ",RenderingServer.get_video_adapter_name())
+	if qa in ["rain383","stormfilm","stormtest"]:
+		var runner=load("res://tools/rain_qa.gd" if qa=="rain383" else "res://tools/flight.gd").new()
+		add_child(runner)
+		await runner.run(self,qa)
+		return
 	if qa!="":
-		var runner=load("res://tools/qa.gd").new()
+		var runner=load("res://tools/br_qa.gd" if qa.begins_with("br_") else "res://tools/qa.gd").new()
 		add_child(runner);runner.run(self,qa)
 
 func restore():
@@ -137,7 +154,7 @@ func save():
 	f.set_value("settings","quality",campus.quality)
 	f.set_value("settings","mute",sound.muted)
 	f.set_value("settings","shake_off",cam.reduce)
-	f.set_value("settings","sandbox",preferred)
+	f.set_value("settings","sandbox",room.mode_before if room.active else preferred)
 	f.set_value("local","visits",route.gains)
 	life.store_to(f)
 	f.save("user://profile.cfg")
@@ -164,9 +181,12 @@ func present(panel):
 			if is_instance_valid(group[0]):group[0].freeze=not panel.is_empty()
 	ui.queue_redraw()
 func home():
+	if room.active or room.wire:room.leave()
 	life.leave_world_action()
 	pace(false)
 	arena.set_mode(false);cam.sandbox=false
+	weather.disconnect_room()
+	weather.set_rain(false)
 	campus.set_light(0)
 	present("home")
 	photo=false
@@ -214,6 +234,9 @@ func warp(index):
 		cam.step(.016,true)
 	print("SPAWN ",index," ",s.title," ",player.position)
 func toggle():
+	if room.active:
+		ui.notice("正在与同伴共享沙盒，退出房间后可选日常漫游",2.5)
+		return
 	life.leave_world_action()
 	var inside=arena.atlas.inside_changed_building(player.position) if arena.enabled else ""
 	preferred=not arena.enabled
@@ -291,9 +314,10 @@ func ride(i,entry=0):
 	sound.play("switch",-17.,.891)
 	jumped=false
 func set_time():
-	campus.set_light((campus.time_id+1)%4)
-	ui.notice("校园光影　·　"+HUD.LIGHTS[campus.time_id],1.578)
+	weather.advance()
 func back():
+	if show=="rooms":
+		room.click("room_cancel");return
 	if show=="pause":
 		present("")
 	elif show=="home":
@@ -336,6 +360,14 @@ func return_start():
 	else:warp(active_slot)
 func dispatch(action:String):
 	if not loaded:return
+	if updates.opened=="" and battle.act(action):return
+	if action.begins_with("launch_"):
+		updates.run(action.trim_prefix("launch_"));return
+	if updates.opened!="" and action!="full":return
+	if action.begins_with("room_"):
+		room.click(action)
+		return
+	if show=="rooms" and action!="full":return
 	if action.begins_with("life_"):life.click(action.trim_prefix("life_"));return
 	if action=="campus_trail":
 		if show in ["home","pause","tour",""]:tour.visit_trail(self)
@@ -345,6 +377,12 @@ func dispatch(action:String):
 		return
 	if action=="district":
 		if show in ["home","pause","tour",""]:tour.visit_precinct(self)
+		return
+	if action=="scenery" and show in ["tour","map","home","pause",""]:
+		if show in ["home","pause",""]:origin_panel=show
+		tour.column=13;tour.row=0
+		present("tour")
+		sound.play("select",-23.)
 		return
 	if action=="tourpage" and show=="tour":
 		tour.switch_page()
@@ -405,6 +443,7 @@ func dispatch(action:String):
 		"sound":
 			sound.mute(not sound.muted);sound.play("select",-20.);save()
 		"time":set_time()
+		"weather":weather.toggle()
 		"damp":cam.reduce=not cam.reduce;save()
 		"quit":quit_game()
 
@@ -457,6 +496,7 @@ func bump(point,energy,obj):
 		sound.play("bump",-18.,randf_range(.77,1.117))
 	cam.hit(minf(.88,energy*.052))
 func pulse():
+	if battle.in_mode:battle.fire();return
 	if arena.enabled and arena.pulse_time<=0. and not wait_release:
 		if player.mode==4 and (arena.sky.charge>0. or not arena.sky.can_release(player)):return
 		arena.shoot(cam,player)
@@ -503,20 +543,29 @@ func restore_player(inside=""):
 	if enclosed or player.intersects_building() or campus.cast(player.position+Vector3.UP*2.25,player.position,4):
 		rescue()
 func quit_game():
+	presence.leave()
+	if battle.in_mode:battle.quit(false)
+	room.leave()
 	pace(false)
 	save()
 	loaded=false
 	sound.stop_all()
+	var until=Time.get_ticks_msec()+900
+	while (not room.retiring.is_empty() or (presence.leaving and Time.get_ticks_msec()<until-600)) and Time.get_ticks_msec()<until:
+		room.leaving_step()
+		await get_tree().process_frame
 	for i in 6:await get_tree().process_frame
 	get_tree().quit()
 func _notification(what):
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and loaded and show=="" and qa=="":
-		present("pause")
+		if battle.active:battle.pause()
+		else:present("pause")
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		if loaded:quit_game()
 		elif not is_instance_valid(sound):get_tree().quit()
 func _unhandled_input(e):
 	if not loaded or (qa!="" and not test_real_input):return
+	if battle.in_mode and battle.input(e):return
 	if show=="" and player.mode==4 and player.wing.air_restart and (e is InputEventMouseMotion or e is InputEventMouseButton):return
 	if e is InputEventKey:ctrl_down=e.ctrl_pressed
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT and (arena.enabled or player.mode==4):cam.focus_aim=e.pressed and show==""
@@ -539,6 +588,8 @@ func _unhandled_input(e):
 			pulse()
 	if e is InputEventKey and e.pressed and not e.echo:
 		var code=e.physical_keycode if e.physical_keycode!=0 else e.keycode
+		if updates.key(code,e.shift_pressed):return
+		if room.room_key(code,e.ctrl_pressed or e.meta_pressed,e.unicode):return
 		if code==KEY_F4 and (e.alt_pressed or e.meta_pressed or e.ctrl_pressed):return
 		# Preserve a quick tap between physics ticks, notably during slow motion.
 		if show=="" and player.mode==4 and not player.grounded:
@@ -548,6 +599,10 @@ func _unhandled_input(e):
 		handle_key(code)
 
 func handle_key(code):
+	if updates.key(code):return
+	if battle.key(code):return
+	if show=="home" and code==KEY_U:updates.run("check");return
+	if room.room_key(code):return
 	if life.key(code):return
 	if show=="" and player.mode==4 and player.wing.air_restart and code in [KEY_B,KEY_G,KEY_Y,KEY_V,KEY_8,KEY_9,KEY_0,KEY_KP_8,KEY_KP_9,KEY_KP_0]:return
 	match code:
@@ -573,6 +628,7 @@ func handle_key(code):
 		if code==KEY_M:dispatch("map")
 		ui.queue_redraw()
 		return
+	if show=="home" and code==KEY_M:dispatch("map");return
 	if show in ["actors","home"]:
 		if code in [KEY_RIGHT,KEY_D,KEY_Q]:dispatch("next")
 		if code in [KEY_LEFT,KEY_A]:dispatch("previous")
@@ -648,6 +704,7 @@ func handle_key(code):
 				jumped=true
 				if player.grounded:sound.play("hop",-21.)
 		KEY_T:set_time()
+		KEY_COMMA:weather.toggle()
 		KEY_L:player.headlight=not player.headlight
 		KEY_R:
 			if arena.enabled:
@@ -685,6 +742,7 @@ func read_input():
 		return move_data if not move_data.is_empty() else {x=0.,z=0.,view=cam.yaw,jump=jumped,fast=false,brake=false,rise=0.}
 	return input_state()
 func _physics_process(dt):
+	if loaded and battle.in_mode:battle.physics(dt);return
 	if not loaded or show!="":return
 	var d=read_input()
 	gun_tap=false;roll_tap=0.
@@ -716,16 +774,22 @@ func _physics_process(dt):
 	coach=maxf(0.,coach-dt)
 func _process(dt):
 	if not loaded:return
+	updates.tick()
+	room.step(dt)
 	elapsed+=dt
+	if battle.in_mode:
+		battle.frame(dt)
+		return
 	life.tick_panel(dt)
 	if show=="":
 		cam.step(dt)
+		if room.active:room.clear_lens(cam.global_position)
 		campus.passers.tick(dt)
 		arena.pose(cam,player,dt)
-	elif show=="home" or (origin_panel=="home" and show in ["actors","about","help"]):
+	elif show in ["home","rooms"] or (origin_panel=="home" and show in ["actors","about","help"]):
 		player.avatar.update_pose(dt,0.,0.,0.,0)
 		cam.orbit_hero(player.position,home_positions[home_i][1],elapsed)
-	if show=="" or show=="home":
+	if show in ["","home","rooms"]:
 		tour.illuminate(cam.position)
 		campus.water.draw(cam)
 	sound.cycle(player,show=="",dt)
