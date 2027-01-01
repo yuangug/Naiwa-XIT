@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled,diffuse_burley,specular_schlick_ggx;
+#include "res://materials/filter.gdshaderinc"
 uniform sampler2D turf : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D surf : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D bumps : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
@@ -82,11 +83,11 @@ void fragment(){
 	}else if(kind==11||kind==12||kind==13){
 		float side=dot(vec2(wn.z,-wn.x),p);
 		vec2 cells=vec2(side*.358,world.y*(kind==13?.213:.301));
-		vec2 v=fract(cells);
-		float lift=1.-step(1.1,mod(cells.x,14.));
-		float lit=.046+.32*lift+.251*step(4.6,mod(floor(cells.y)+floor(cells.x/7.),6.));
-		float frame=step(.162,v.x)*step(.25,v.y)*step(v.x,.834)*step(v.y,.842)*(1.-step(.66,abs(wn.y)));
-		float band=1.-step(.069,v.y);
+		vec2 footprint=fwidth(cells);
+		float lift=band_aa(cells.x/14.,0.,1.1/14.,footprint.x/14.);
+		float lit=.046+.32*lift+.251*mix(.16667,step(4.6,mod(floor(cells.y)+floor(cells.x/7.),6.)),key_aa(cells));
+		float frame=band_aa(cells.x,.162,.672,footprint.x)*band_aa(cells.y,.25,.592,footprint.y)*(1.-step(.66,abs(wn.y)));
+		float band=band_aa(cells.y,0.,.069,footprint.y);
 		base=kind==11?vec3(.527,.489,.425):kind==12?vec3(.342,.315,.287):vec3(.246,.322,.372);
 		base*=.782+.21*layer(p*.018)+band*.213;
 		base=mix(base,vec3(.049,.09,.125)*(.82+lit*.32),frame);
@@ -94,9 +95,9 @@ void fragment(){
 		lamps+=mix(vec3(.982,.658,.307),vec3(.694,.868,.931),lift)*night*frame*lit;
 		shine=.82-frame*.45;
 	}else if(kind==14){
-		vec2 slab=abs(fract(p*vec2(1.31,2.62))-.5);
+		vec2 slab=p*vec2(1.31,2.62);
 		base=vec3(.372,.351,.321)*(.728+.29*layer(p*.85)+.88*texture(surf,p*.229).r);
-		base*=1.-.21*step(.48,max(slab.x,slab.y))*(1.-smoothstep(8.,49.,d));
+		base*=1.-.21*grid_aa(slab,vec2(.04))*(1.-smoothstep(8.,49.,d));
 	}else if(kind==16){base=vec3(.38,.156,.088);
 	}else if(kind==18){
 		base=mix(vec3(.037,.099,.118),vec3(.132,.257,.292),layer(p*.06+sin(TIME*.36)*.53));

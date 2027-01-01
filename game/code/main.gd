@@ -8,7 +8,8 @@ var tour=preload("res://code/walk_tour.gd").new()
 const Campus = preload("res://code/campus.gd")
 const Hero = preload("res://code/player.gd")
 const Chase = preload("res://code/chase.gd")
-const Arena = preload("res://code/sandbox.gd")
+const Arena = preload("res://lotus_battle/arena.gd")
+var lotus=preload("res://lotus_battle/director.gd").new()
 const Route = preload("res://code/exploration.gd")
 const HUD = preload("res://interfaces/display.gd")
 const Audio=preload("res://code/audio.gd")
@@ -122,10 +123,18 @@ func _ready():
 	for n in 4:await get_tree().process_frame
 	ui.connect_scene()
 	loaded=true
+	add_child(lotus);lotus.attach(self)
 	room.attach(self)
 	add_child(presence);presence.setup(self)
 	add_child(battle);battle.setup(self,false)
 	updates.attach(self)
+	if "--lotus-local" in OS.get_cmdline_user_args() and qa=="":
+		room.open_lobby()
+		for option in OS.get_cmdline_user_args():
+			if option.begins_with("--join-room="):
+				room.entry=option.trim_prefix("--join-room=").strip_edges().to_upper()
+				room.run_session(false)
+				break
 	print("PLAYABLE in ",Time.get_ticks_msec()-start_ms," ms | ",RenderingServer.get_video_adapter_name())
 	if qa in ["rain383","stormfilm","stormtest"]:
 		var runner=load("res://tools/rain_qa.gd" if qa=="rain383" else "res://tools/flight.gd").new()
@@ -181,6 +190,7 @@ func present(panel):
 			if is_instance_valid(group[0]):group[0].freeze=not panel.is_empty()
 	ui.queue_redraw()
 func home():
+	if lotus.game:lotus.reset_room()
 	if room.active or room.wire:room.leave()
 	life.leave_world_action()
 	pace(false)
@@ -228,6 +238,17 @@ func warp(index):
 	jumped=false
 	recovery=0.
 	ui.notice(s.title+"　·　"+s.tip,3.25)
+	if index==16 and arena.enabled:
+		# Stand at the normal 白莲 marker. Account for the right shoulder of the sandbox camera.
+		# No hit is fired here, and the first person battle never tracks its target for you.
+		var center=Vector3(35.512314,-1.456,109.45903)
+		var delta=center-player.position
+		var distance=maxf(2.,Vector2(delta.x,delta.z).length())
+		var eye=player.avatar.height*.816+.181
+		var side=.986+(.39 if cam.alternate==1 else 0.)
+		cam.align(Hero.yaw_to(delta)-asin(side/distance),atan2(delta.y-eye,distance))
+		cam.step(.016,true)
+		ui.notice("白莲　·　击碎莲池或白莲，开启挑战",3.74)
 	if arena.enabled and index in [Route.GATE,Route.LIBRARY]:
 		if index==Route.GATE:cam.yaw-=.052
 		cam.pitch=.151 if index==Route.GATE else .511
@@ -250,7 +271,7 @@ func toggle():
 		# A stack may appear at the exact switch location.
 		var hit=campus.cast(player.position+Vector3.UP*4.,player.position-Vector3.UP*.23,4)
 		if hit:player.position.y=maxf(player.position.y,hit.position.y+.02)
-	var line="破坏沙盒　·　5–7 切换武器，左键发射，R 复原"
+	var line="破坏沙盒　·　击碎莲花池，挑战白莲与魔丸"
 	if player.mode==4:line="夜鸢　·　左键连投，Ctrl 机枪，右键俯视，5–7 换弹"
 	ui.notice(line if preferred else "日常漫游　·　所有构件已复原",3.1)
 	sound.play("switch",-15.)
@@ -557,6 +578,9 @@ func quit_game():
 	for i in 6:await get_tree().process_frame
 	get_tree().quit()
 func _notification(what):
+	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and loaded and lotus.running:
+		lotus.pause_combat(true)
+		return
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and loaded and show=="" and qa=="":
 		if battle.active:battle.pause()
 		else:present("pause")
@@ -564,6 +588,9 @@ func _notification(what):
 		if loaded:quit_game()
 		elif not is_instance_valid(sound):get_tree().quit()
 func _unhandled_input(e):
+	if loaded and lotus.running:
+		lotus.control(e)
+		return
 	if not loaded or (qa!="" and not test_real_input):return
 	if battle.in_mode and battle.input(e):return
 	if show=="" and player.mode==4 and player.wing.air_restart and (e is InputEventMouseMotion or e is InputEventMouseButton):return
@@ -599,6 +626,7 @@ func _unhandled_input(e):
 		handle_key(code)
 
 func handle_key(code):
+	if lotus.running:lotus.key_press(code);return
 	if updates.key(code):return
 	if battle.key(code):return
 	if show=="home" and code==KEY_U:updates.run("check");return
@@ -742,6 +770,7 @@ func read_input():
 		return move_data if not move_data.is_empty() else {x=0.,z=0.,view=cam.yaw,jump=jumped,fast=false,brake=false,rise=0.}
 	return input_state()
 func _physics_process(dt):
+	if loaded and not battle.in_mode and lotus.tick(dt):return
 	if loaded and battle.in_mode:battle.physics(dt);return
 	if not loaded or show!="":return
 	var d=read_input()
@@ -777,6 +806,8 @@ func _process(dt):
 	updates.tick()
 	room.step(dt)
 	elapsed+=dt
+	if lotus.running:
+		return
 	if battle.in_mode:
 		battle.frame(dt)
 		return

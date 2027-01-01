@@ -71,7 +71,7 @@ export class Party {
     Object.assign(this,info);
     this.renew=false;this.tick=0;
    }
-   const r=await post({op:'sync',token:this.token,code:this.code,pose,tick:++this.tick,since:this.since,actions:sent,...(this.requestWx?{wx:this.requestWx}:{})});
+   const r=await post({op:'sync',token:this.token,code:this.code,pose,tick:++this.tick,since:this.since,actions:sent,lotus:this.lotus,...(this.requestWx?{wx:this.requestWx}:{})});
    if(this.closed)return;
    this.events.splice(0,sent.length);
    this.rtt=Math.round(now()-start);this.peers=r.people.length;
@@ -83,6 +83,7 @@ export class Party {
     if(this.requestWx && (this.requestWx[0]!==r.wx[0]||!r.wx[6]||this.requestWx[1]===r.wx[1]))this.requestWx=null
     this.handlers.climate?.(r.wx)
    }
+   this.handlers.lotus?.(r.lotus??null,this.rtt);
    this.handlers.people(r.people,this.player,this.replaying,r.now);
    // Optimistic local changes are already visible. On an ordering conflict, a
    // remote reset must also clear earlier optimistic actions. Replay live ones.
@@ -100,7 +101,7 @@ export class Party {
    if(this.fail)this.handlers.notice('已恢复联机');
    this.fail=0;this.online=true;this.health(r.more?'catching':'live');
    const idle=now()-this.lastMoved;
-   const cadence=this.peers<2?(idle<1900?400:900):idle>14000?320:108;
+   const cadence=r.lotus?96:this.peers<2?(idle<1900?400:900):idle>14000?320:108;
    delay=(r.more||this.events.length)?8:document.hidden?2000:Math.max(12,cadence-this.rtt);
   }catch(e){
    if(this.closed)return;

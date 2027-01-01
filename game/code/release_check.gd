@@ -32,7 +32,7 @@ func attach(game):
 	if cfg.load(CACHE)==OK:
 		skipped=str(cfg.get_value("windows","skip",""))
 		automatic=cfg.get_value("windows","automatic",true)!=false
-	if automatic:check(false)
+	if automatic and "--lotus-local" not in OS.get_cmdline_user_args():check(false)
 
 func save():
 	if g.qa!="":return

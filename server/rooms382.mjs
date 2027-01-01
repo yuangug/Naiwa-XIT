@@ -141,7 +141,7 @@ export async function POST(req) {
     const allowed = "ticket=? AND room=? AND tick=? AND seen=?";
     for (const ev of pending) {
         const act = JSON.stringify(ev.a.map(x => Math.round(x * 1000) / 1000));
-        batch.push(sql("INSERT OR IGNORE INTO move(room,author,nonce,action,ts) SELECT room,id,?,?,? FROM seat WHERE " + allowed, ev.nonce, act, now, ticket, code, data.tick, now));
+        batch.push(sql("INSERT OR IGNORE INTO move(room,author,nonce,action,ts) SELECT room,id,?,?,? FROM seat WHERE " + allowed + " RETURNING seq", ev.nonce, act, now, ticket, code, data.tick, now));
     }
     if (data.tick % 120 === 1 || pending.length) {
         batch.push(sql("UPDATE camp SET updated=? WHERE code=? AND EXISTS(SELECT 1 FROM seat WHERE " + allowed + ")", now, code, ticket, code, data.tick, now));
@@ -151,14 +151,21 @@ export async function POST(req) {
     }
     batch.push(sql("SELECT num,id,pose,tick,seen FROM seat WHERE room=? AND seen>? ORDER BY num", code, now - keep));
     batch.push(sql("SELECT seq,author,nonce,action,ts FROM move WHERE room=? AND seq>? ORDER BY seq LIMIT 96", code, data.since));
-    let wx;
+    let wx,lotus;
     const pages = await db.batch(batch, page=>{
         const seat=page[0].results[0];
-        if(seat) wx=db.climate(code,now,seat.id,data.wx);
+        if(!seat)return;
+        wx=db.climate(code,now,seat.id,data.wx);
+        const added=[];
+        for(let i=0;i<pending.length;i++){
+            const committed=page[i+1].results[0];
+            if(committed)added.push([committed.seq,pending[i].a]);
+        }
+        lotus=db.lotus(code,now,seat,page.at(-2).results,added,data.lotus,data.pose);
     });
     if (!pages[0].results.length)
         return fail("expired", 409);
     const people = pages[pages.length - 2].results.map(q => [q.num, q.id, JSON.parse(String(q.pose)), q.tick, now - Number(q.seen)]);
     const log = pages[pages.length - 1].results.map(q => [q.seq, q.author, q.nonce, JSON.parse(String(q.action)), now - Number(q.ts)]);
-    return send({ wx, people, log, now, more: log.length === 96, tick: data.tick });
+    return send({ wx, lotus, people, log, now, more: log.length === 96, tick: data.tick });
 }

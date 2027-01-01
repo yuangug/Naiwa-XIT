@@ -2,7 +2,7 @@
 // The three stacks use internal mip levels for each separate measured surface.
 uniform sampler2DArray fabric_color : source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2DArray fabric_bump : repeat_enable,filter_linear_mipmap_anisotropic;
-uniform sampler2DArray fabric_arm : repeat_enable,filter_linear_mipmap_anisotropic;
+
 uniform int surface_quality=1;
 vec3 fabric_tangent(vec3 n) {
 	vec3 d=vec3(.822144,0.,-.5692795);
@@ -53,8 +53,8 @@ vec3 sample_surface(int code, vec3 w,vec3 n,float distance_m,inout vec3 col,inou
 		vec2 border=min(q,span-q);
 		float size_px=max(length(dFdx(grid)),length(dFdy(grid)));
 		float visibility=1.-smoothstep(.09,.83,size_px);
-		float groove=1.-smoothstep(.008,.033+size_px*.62,min(border.x,border.y));
-		float tone=hash(id+vec2(5.1,31.7));
+		float groove=(1.-smoothstep(.008,.033+size_px*.52,min(border.x,border.y)))*(.041/(.041+size_px*.52));
+		float tone=mix(.5,hash(id+vec2(5.1,31.7)),visibility);
 		col*=mix(.858,.695+tone*.411,visibility)*(1.-.735*groove*visibility);
 		col.gb*=vec2(.95+.063*tone,.94+.082*tone);
 		dull+=.124*groove*visibility;
@@ -63,14 +63,11 @@ vec3 sample_surface(int code, vec3 w,vec3 n,float distance_m,inout vec3 col,inou
 		first=13.;scale=2.311;base_luma=.165;blend=.514;bump=.393;dull=.633;coat=.287;
 		vec2 spacing=code==23?vec2(.7086,.682):vec2(.206,.206);
 		vec2 j=(t-vec2(88.546,-6.708))/spacing;
-		vec2 dx=max(fwidth(t),vec2(.0001));
-		vec2 edge=abs(fract(j+.5)-.5)*spacing;
-		float near_edge=min(edge.x,edge.y);
 		float seam=code==23?.0037:.0051;
-		float grout=(1.-smoothstep(seam*.52,seam+max(dx.x,dx.y)*.75,near_edge));
-		grout*=1./(1.+max(dx.x,dx.y)*38.);
-		col*=mix(.773,.829,step(23.5,float(code)))*(.939+.107*hash(floor(j)));
-		float bevel=1.-smoothstep(.001,.006,near_edge);
+		float grout=grid_aa(j,vec2(1.52*seam)/spacing);
+		float shade=mix(.5,hash(floor(j)),key_aa(j));
+		col*=mix(.773,.829,step(23.5,float(code)))*(.939+.107*shade);
+		float bevel=grid_aa(j,vec2(.007)/spacing);
 		col*=1.+.086*bevel*decay;
 		float patina=texture(fabric_color,vec3(t/5.51,4.)).r;
 		col*=clamp(.895+patina*.414,.878,1.092);
@@ -113,7 +110,7 @@ vec3 sample_surface(int code, vec3 w,vec3 n,float distance_m,inout vec3 col,inou
 	vec2 tex=uv/scale;
 	vec3 at=vec3(tex,first);
 	vec3 pattern=texture(fabric_color,at).rgb;
-	vec3 arm=texture(fabric_arm,at).rgb;
+	vec3 arm=texture(fabric_color,at+vec3(0.,0.,19.)).rgb;
 	float cloud=dot(pattern,vec3(.213,.715,.072));
 	// The bright stone layers have relatively little chroma.
 	bool stone=code==7 || code==9 || code==10 || code==11 || code==22 || code==23 || code==24;

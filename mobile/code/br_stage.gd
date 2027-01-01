@@ -63,7 +63,7 @@ func init(g,phone):
 	if not phone:
 		sun.shadow_enabled=true
 		sun.directional_shadow_max_distance=2.
-		sun.shadow_bias=.011;sun.shadow_normal_bias=.6
+		sun.shadow_bias=.023;sun.shadow_normal_bias=1.34
 		sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	hand=View.new();window.add_child(hand);hand.setup(rack)
 func toggle(on):

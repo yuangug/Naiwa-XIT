@@ -30,9 +30,9 @@ void settle(int f,vec3 world,vec3 norm,float dist_m,inout vec3 albedo,inout floa
 				vec2 rq=(lib_plane(world.xz)+vec2(480.,160.))/vec2(1280.,480.);
 				edge=1.-texture(roof_exposure,vec2(clamp(rq.x*2.-step(.5,rq.x),.0002,.9998),(1600.+clamp(rq.y,.00027,.99973)*1920.)/3520.))[rq.x<.5?2:3];
 			}
-			float lay=fract((q.y+.013*fine.b)*.528);
-			float gap=(1.-smoothstep(.006,.039,min(lay,1.-lay)))*(1.-smoothstep(50.,205.,dist_m));
-			float shade=hash(vec2(floor(q.y*.528),floor(q.x/31.)));
+			float lay=(q.y+.013*fine.b)*.528;
+			float gap=band_aa(lay,-.0225,.045,fwidth(lay))*(1.-smoothstep(50.,205.,dist_m));
+			float shade=mix(.5,hash(vec2(floor(q.y*.528),floor(q.x/31.))),key_aa(q*vec2(.0323,.528)));
 			albedo*=mix(vec3(1.),vec3(.595,.673,.699),edge*.74);
 			albedo*=1.-.12*gap+.075*(shade-.5);
 			matte-=.109*edge;
@@ -54,9 +54,9 @@ void settle(int f,vec3 world,vec3 norm,float dist_m,inout vec3 albedo,inout floa
 			albedo*=1.+(.146*band+.13*speck)*visibility;
 			if(f==7 || f==9){
 				vec2 tile=q/1.51;
-				vec2 inset=abs(fract(tile)-.5);
-				float joint=smoothstep(.491,.5,max(inset.x,inset.y));
-				float cut=hash(floor(tile));
+				float cell_contrast=key_aa(tile);
+				float joint=grid_aa(tile,vec2(.009));
+				float cut=mix(.5,hash(floor(tile)),cell_contrast);
 				float w=1.-smoothstep(46.,155.,dist_m);
 				albedo*=1.+w*((cut-.5)*.087-.162*joint);
 				matte+=w*((cut-.5)*.096+joint*.044);

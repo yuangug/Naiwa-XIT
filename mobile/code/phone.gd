@@ -102,14 +102,16 @@ func touch_step(dt):
 	g.campus.space.follow(g.player.position)
 	var desired_far=[275.,389.,546.][quality]+clampf(g.cam.position.y-9.,0.,655.)*3.2
 	if g.player.mode==4:desired_far=maxf(1150.,desired_far)
-	if absf(g.cam.far-desired_far)>16.:g.cam.far=desired_far
+	if not g.lotus.running and absf(g.cam.far-desired_far)>16.:g.cam.far=desired_far
 	var raw=bridge.controls()
 	if raw:
 		var msg=JSON.parse_string(raw)
 		if msg is Array and msg.size()==6:
 			stick=Vector2(msg[0],msg[1]).limit_length()
 			hold=int(msg[2])
-			if g.show=="":
+			if g.lotus.running:
+				g.lotus.drag(Vector2(msg[3],msg[4]))
+			elif g.show=="":
 				var delta=Vector2(msg[3],msg[4])
 				if delta.length_squared()>0.:
 					if g.player.mode==4 and not (hold&2048):
@@ -120,7 +122,8 @@ func touch_step(dt):
 						else:g.cam.steer(delta)
 				g.cam.focus_aim=bool(hold&1024)
 			for cmd in msg[5]:
-				if cmd=="battle":g.battle.open()
+				if g.lotus.running:g.lotus.tap(cmd)
+				elif cmd=="battle":g.battle.open()
 				elif cmd.begins_with("br/") and g.battle.in_mode:
 					var op=cmd.get_slice("/",1)
 					if op=="pause":g.battle.pause()
@@ -169,7 +172,10 @@ func touch_step(dt):
 		if g.route.on_gate_apron(p.position):place=g.route.spots[g.route.GATE].title
 		elif not g.campus.city.inside(p.position):place=g.campus.city.street.left(12) if g.campus.city.street!="" else "集美 · 校外"
 		var hud=JSON.stringify([g.show,mode,a.enabled,a.weapon,(4 if g.weather.enabled and g.campus.time_id!=3 else 5 if g.weather.enabled else g.campus.time_id),place,roundi(absf(p.speed)*3.6),roundi(p.air_height) if mode==3 else roundi(p.position.y),a.atlas.broken+a.broken_crates,g.campus.fallen_trees.size(),Engine.get_frames_per_second(),saved.size(),installed,stream_errors,g.player.avatar.index,roundi(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.),roundi(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),roundi(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),roundi(p.boost),p.wing.gear_down if mode==4 else false,roundi(p.position.x),roundi(p.position.z),g.preferred,roundi(g.cam.yaw*57.2958),g.room.active,g.life.panel,g.cam.focus_aim,g.slow_motion,p.avatar.title,g.sound.muted,roundi(maxf(0.,p.air_height)) if mode==4 else 0,a.shots,g.cam.reduce,p.wing.flap_level if mode==4 else 0,g.campus.space.active.size(),g.campus.space.loads,g.campus.space.frees,g.campus.space.city_visible,g.campus.space.failures,g.life.here,not g.life.meal.is_empty(),g.life.loan>=0 or g.life.seats.enabled,g.life.action_label() if g.life.here!="" else "",g.ui.alert if g.ui.alert_time>0. else ""])
-		if g.battle.in_mode:
+		if g.lotus.running:
+			var state=["lotus",g.lotus.boss.phase,g.lotus.paused,g.lotus.dead or g.lotus.boss.ended]
+			hud=hud.left(-1)+","+JSON.stringify(state)+"]"
+		elif g.battle.in_mode:
 			var extra=[1,g.battle.active,g.battle.watching, g.battle.sim.local if g.battle.sim else -1]
 			hud=hud.left(-1)+","+JSON.stringify(extra)+"]"
 		if hud!=last_hud:bridge.hud(hud);last_hud=hud

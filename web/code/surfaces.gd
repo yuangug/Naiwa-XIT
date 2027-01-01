@@ -7,6 +7,7 @@ static func install(base:ShaderMaterial):
 		push_error("Missing surface layers")
 		return
 	var layers=file.get_32()
+	var common:Array[Image]=[]
 	for key in MAPS:
 		var fmt=file.get_32()
 		var imgs:Array[Image]=[]
@@ -20,10 +21,16 @@ static func install(base:ShaderMaterial):
 				img.decompress()
 				img.convert(Image.FORMAT_RG8)
 			imgs.append(img)
+		if key=="fabric_color":
+			common=imgs
+			continue
+		if key=="fabric_arm":
+			common.append_array(imgs)
+			imgs=common
 		var stack=Texture2DArray.new()
 		var err=stack.create_from_images(imgs)
 		if err!=OK:
 			push_error("Unable to bind surface family "+key+" "+str(err))
 			return
-		base.set_shader_parameter(key,stack)
+		base.set_shader_parameter("fabric_bump" if key=="fabric_bump" else "fabric_color",stack)
 	print("SURFACES ",layers," x ",MAPS.size(),"   ",file.get_position()," bytes")

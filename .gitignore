@@ -38,6 +38,7 @@
 Thumbs.db
 
 # 3.8.3
+*.gcz
 *.scn
 *.bin
 *.sqlite*

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://materials/nature.gdshaderinc"
 uniform sampler2D bark_relief : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform vec3 key_dir=vec3(.69,.61,.38);
 uniform float daylight=1.;
@@ -18,7 +19,9 @@ varying vec3 local;
 varying float dist;
 varying float height;
 varying flat float facing_weight;
+
 void vertex(){
+	nature_sample=CUSTOM0;
 	local=VERTEX;
 	vec3 home=MODEL_MATRIX[3].xyz;
 	height=length(MODEL_MATRIX[1].xyz)*10.;
@@ -91,6 +94,15 @@ void fragment(){
 		}
 	}else if((mode==2 && dist<lod) || (mode!=2 && dist>=lod))discard;
 	vec3 base=COLOR.rgb;
+	int nk=mode==2?0:nature_kind();
+	float leaf_r=mode==0?.862:.715;
+	vec4 fresh=vec4(1.);
+	vec4 detail_n=vec4(1.,.5,.7,.5);
+	if(nk>0 && nk<20){
+		fresh=nature_color(nk,UV2);
+		detail_n=nature_relief(nk,UV2);
+		leaf_r=clamp(detail_n.b,.451,.945);
+	}
 	float a=1.;
 	if(mode==0){
 		if(dot(NORMAL,VIEW)<0.)NORMAL=-NORMAL;
@@ -99,7 +111,7 @@ void fragment(){
 		float side=abs(ref.x);
 		u.x=mix(scene_point.x,scene_point.z,smoothstep(.49,.81,side))*1.255;
 		u.x+=.067*sin(scene_point.y*1.71+crown_tone*2.443);
-		vec3 wood=texture(bark,u).rgb;
+		vec3 wood=nk==13?fresh.rgb:texture(bark,u).rgb;
 		vec3 cool=vec3(.104,.078,.055)*(.782+crown_tone*.234);
 		vec3 pores=texture(bark,vec2(local.z*1.53-local.x,local.y)*vec2(2.223,1.716)).rgb;
 		base=mix(mix(base,cool,.589),wood,.695);
@@ -116,20 +128,25 @@ void fragment(){
 		base=mix(base,primed,paint*(.733+smoothstep(.013,.088,wood.r)*.267));
 		vec3 vertical=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
 		vec3 sideways=cross(vertical,NORMAL);
-		vec2 bark_xy=texture(bark_relief,u).rg*2.-1.;
+		vec2 bark_xy=nk>0?vec2(0.):texture(bark_relief,u).rg*2.-1.;
 		NORMAL=normalize(NORMAL+(sideways*bark_xy.x+cross(NORMAL,sideways)*bark_xy.y)*.656);
 		base*=.577+.423*smoothstep(-.062,.596,bottom);
-		if(COLOR.g>COLOR.r*1.302 && COLOR.g>COLOR.b*1.371){
+		if(nk==13){
+			base=mix(base,fresh.rgb*detail_n.r,.705*(1.-paint)*(whitewash>1.5?.182:1.));
+		}else if(nk==15 || nk==18){
+			base=fresh.rgb*mix(1.,detail_n.r,.69);
+			BACKLIGHT=base*vec3(.81,.872,.4);
+		}else if(COLOR.g>COLOR.r*1.302 && COLOR.g>COLOR.b*1.371){
 			float rib=.5+sin(dot(local,vec3(97.1,39.3,53.2)))*.083;
 			base=mix(base,COLOR.rgb*vec3(.86,.78,.72),.93)*(.654+rib*.545);
 			BACKLIGHT=base*vec3(.81,.872,.4);
 		}
 	}else{
-		vec4 tile=texture(canopy,UV);
+		vec4 tile=nk==16?fresh:texture(canopy,UV);
 		if(COLOR.a<.5&&mode==1)tile.rgb=vec3(dot(tile.rgb,vec3(.212,.714,.074)));
 		a=tile.a;
 		if(mode==2)a*=mix(.136,1.,facing_weight);
-		base=mode==1 ? base*tile.rgb : tile.rgb*.96;
+		base=nk==16?tile.rgb*detail_n.r:(mode==1 ? base*tile.rgb : tile.rgb*.96);
 		if(mode==2){
 			// Estimate a crown normal from position, not from the three intersecting
 			// proxy planes. Match the centre height of each species' orthographic bake.
@@ -169,9 +186,12 @@ void fragment(){
 		vec3 bounce=textureLod(night_map,(scene_point.xz+vec2(640.,416.))/vec2(1280.,800.),0.).rgb;
 		EMISSION+=base*bounce*bounce*(1.-smoothstep(.0,.41,daylight))*(1.-smoothstep(3.7,11.,scene_point.y))*1.33;
 	}
-	ALBEDO=base;
+	if(nk>0){
+		NORMAL=relief_normal(VERTEX,UV2,NORMAL,detail_n,(nk==13?.785:.487)*(1.-smoothstep(15.,69.,dist)));
+	}
+	ALBEDO=nk>0?pow(max(base,vec3(0.)),vec3(.548)):base;
 	ALPHA=a;
 	ALPHA_SCISSOR_THRESHOLD=mode==2?.292:.384;
-	ROUGHNESS=mode==0?.862:.715;
+	ROUGHNESS=leaf_r;
 	SPECULAR=mode==0?.187:.212;
 }

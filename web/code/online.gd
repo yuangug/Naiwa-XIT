@@ -78,6 +78,7 @@ func join(index):
 
 func leave(notify=true):
 	if notify and js:js.leaveGame()
+	game.lotus.reset_room()
 	game.weather.disconnect_room()
 	active=false;seat=-1
 	for rec in people.values():rec.body.queue_free()
@@ -91,6 +92,7 @@ func send_pose():
 	var r=h.rig.global_rotation
 	var pose=[p.x,p.y,p.z,r.y,r.x,r.z,h.mode,h.avatar.index,h.speed,h.steering,h.blade.rotation.x if h.mode==2 else h.velocity.y,game.arena.weapon]
 	js.pose(JSON.stringify(pose))
+	js.lotus(JSON.stringify(game.lotus.report()))
 
 func publish(event):
 	if active and not applying:js.publish(JSON.stringify(event))
@@ -251,10 +253,12 @@ func apply_event(a,silent:bool):
 		var radius=float(a[12])
 		var first=int(a[13])==1
 		var ids=[]
+		var pond_burst=false
 		var painted={}
 		for i in range(14,a.size()):
 			var k=int(a[i])
 			if k<0 or k>=atlas.removed.size() or atlas.removed[k]:continue
+			if k>=247711 and k<247845:pond_burst=true;continue
 			atlas.remove_panel(k)
 			ids.append(k)
 			if kind<0:continue
@@ -266,7 +270,7 @@ func apply_event(a,silent:bool):
 				var patch=Vector4(point.x,point.y,point.z,radius*1.176+.371)
 				mi.set_instance_shader_parameter("scorch_a",patch)
 				painted[t]=true;atlas.burns[t]=patch
-		if kind!=-2:arena.marks.stamp(point,radius,ids,atlas,kind==-1)
+		if kind!=-2 and not pond_burst:arena.marks.stamp(point,radius,ids,atlas,kind==-1)
 		if not silent and point.distance_to(game.player.position)<226.:
 			if not ids.is_empty():arena.release(ids,point,dir,power,kind)
 			if first and kind!=-2:
@@ -294,6 +298,7 @@ func step(dt):
 			if bundle.has("exit") and active:
 				leave(false);game.home()
 			if bundle.has("message"):game.ui.notice(str(bundle.message),2.65)
+			if active and bundle.has("lotus"):game.lotus.receive(bundle.lotus,bundle.get("lotusLag",0))
 			if active and bundle.has("wx"):game.weather.receive_room(bundle.wx)
 			if active and bundle.has("others"):sync_people(bundle.others)
 			if active and bundle.has("events"):
@@ -324,6 +329,7 @@ func step(dt):
 
 		var climate=game.weather
 		sample.append({host=climate.room_host,sky=game.campus.time_id+(4 if climate.enabled else 0),revision=climate.room_rev,wet=roundi(climate.wet*100),pool=roundi(climate.pool*100)})
+		if game.lotus.running:sample.append(game.lotus.status())
 		var stats=JSON.stringify(sample)
 		if stats!=last_data:js.report(stats);last_data=stats
 

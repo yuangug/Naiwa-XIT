@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://materials/filter.gdshaderinc"
 
 
 
@@ -75,7 +76,9 @@ vec3 local_ibl(vec3 at,vec3 ray,vec3 sky,float roughness) {
 #include "res://materials/surface_map.gdshaderinc"
 #include "res://materials/field_finish.gdshaderinc"
 #include "res://materials/puddles_web.gdshaderinc"
+#include "res://materials/nature.gdshaderinc"
 void vertex(){
+	nature_sample=CUSTOM0;
 	p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	wn=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 	finish=int(UV.x+.5);
@@ -91,6 +94,33 @@ void fragment(){
 	vec3 em=vec3(0.);
 	float metal=0.;
 	float d=length(VERTEX);
+	int kind_n=nature_kind();
+	if(kind_n==20){
+		rgb=nature_tint();r=.923;spec=.16;
+	}else if(kind_n>0 && finish!=1 && finish!=3 && finish!=8 && finish!=25 && finish!=30){
+		vec4 pigment=nature_color(kind_n,UV2);
+		bool green=kind_n>=15 && kind_n<=18;
+		if(kind_n==16 && pigment.a<.376) discard;
+		vec4 grain_n=nature_relief(kind_n,UV2);
+		float fall=1.-smoothstep(24.,93.,d);
+		float strength=kind_n==10?.286:(green?.482:(kind_n==4?.88:.65));
+		NORMAL=relief_normal(VERTEX,UV2,NORMAL,grain_n,strength*fall);
+		rgb=pigment.rgb*mix(1.,grain_n.r,.68);
+		r=clamp(grain_n.b,.24,.97);
+		spec=green?.205:.326;
+		if(kind_n==10){
+			metal=.60;spec=.48;r=clamp(r*.82,.224,.73);
+		}else if(kind_n==12){
+			spec=.61;metal=.08;r=.224;
+		}else if(green){
+			r=max(.521,r);
+			float back=max(0.,dot(-n,key_dir));
+			em+=rgb*back*(1.-night)*.183;
+		}else if(kind_n<=9){
+			float wet=damp*(.32+.64*max(n.y,0.));
+			r=mix(r,.307,wet);rgb*=1.-wet*.086;
+		}
+	}else
 	if(finish==1){
 		vec3 tile=web_sample(uv*.191,0.).rgb;
 		vec3 tile2=web_sample(uv*mat2(vec2(.074,.045),vec2(.045,-.074))+.461,0.).rgb;
@@ -102,6 +132,14 @@ void fragment(){
 		vec2 bump=texture(fabric_bump,vec3(uv*.314,10.)).rg*2.-1.;
 		NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y)*.29);
 		r=.95;spec=.12;
+		if(kind_n==17){
+			vec4 turf=nature_color(17,UV2);
+			vec4 root_map=nature_relief(17,UV2);
+			float soft=1.-smoothstep(27.,97.,d);
+			rgb=mix(rgb,turf.rgb*(.75+.25*root_map.r),.66+.19*soft);
+			r=mix(.926,root_map.b,.46);
+			NORMAL=relief_normal(VERTEX,UV2,NORMAL,root_map,.514*soft);
+		}
 	}else if(finish==27){
 		// Inlaid paving is already tessellated by stone. Do not project a competing tile grid.
 		vec3 tile_sample=texture(fabric_color,vec3(uv*.72,13.)).rgb;
@@ -132,6 +170,11 @@ void fragment(){
 		em+=rgb*(.042+.06*glint);
 	}else if(finish==3){
 		vec2 loc=lib_plane(p.xz-vec2(-93.129,73.4));
+		if(kind_n==12){
+			vec4 gl=nature_relief(12,UV2);
+			NORMAL=relief_normal(VERTEX,UV2,NORMAL,gl,.154);
+			rgb=mix(rgb,nature_color(12,UV2).rgb,.32);
+		}
 		float facing=clamp(abs(dot(NORMAL,VIEW)),0.,1.);
 		bool focus=(abs(loc.x)<67. && abs(loc.y)<37.) || (abs(loc.x-153.636)<36. && abs(loc.y-105.86)<17.);
 		campus_pane(normalize(p-CAMERA_POSITION_WORLD),p,n,facing,focus,rgb,em,r,metal,spec);
@@ -220,7 +263,7 @@ void fragment(){
 	AO_LIGHT_AFFECT=.147;
 	vec3 body_color=rgb*mix(1.,COLOR.a,.226);
 	float converted=finish==28?1.:(finish==3?.746:(finish==27?.42:(finish==14?.266:(finish==1 || finish==15?.04:.313))));
-	ALBEDO=mix(body_color,display_rgb(body_color),converted);
+	ALBEDO=mix(body_color,display_rgb(body_color),kind_n>0 && finish!=3?.90:converted);
 	em=mix(em,display_rgb(em),finish==3?.82:.396);
-	ROUGHNESS=r;METALLIC=metal;SPECULAR=spec;EMISSION=em;
+	ROUGHNESS=specular_aa(r,NORMAL);METALLIC=metal;SPECULAR=spec;EMISSION=em;
 }

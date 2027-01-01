@@ -59,7 +59,7 @@ $('room-form').onsubmit=e=>{
 };
 function showInvitation(){
  if(ref){$('create-word').textContent='加入好友房间';$('pitch').textContent='朋友邀请你加入房间 '+ref+'，一起逛校园。';$('join').textContent='其他房间'}
- if(mobile)$('note').textContent='建议横屏 · 首次约 274 MB，附近细节按需载入。';
+ if(mobile)$('note').textContent='建议横屏 · 首次约 317 MB，附近细节按需载入。';
 }
 showInvitation();
 const directory=mountDirectory({start,byCode:()=>openPanel('join')});
@@ -112,9 +112,10 @@ $('return').onclick=()=>{modal.close();detach();queued={exit:true};focus()};
 function detach(){
  party?.close();party=null;roster=[];health='live';queued={};history.replaceState(null,'','/');updateUI();
 }
+let inLotus=false;
 function updateUI(){
  const online=!!party?.code;
- $('mini').hidden=!(online&&hasGame&&phase==='play'&&!screen.endsWith('!'));
+ $('mini').hidden=!(online&&!inLotus&&hasGame&&phase==='play'&&!screen.endsWith('!'));
  $('friends').hidden=!(hasGame&&phase==='play'&&!online&&screen==='home');
  $('ready-row').hidden=!online;
  if(!online)return;
@@ -149,6 +150,7 @@ async function start(op,code='',listed=false,fromList=false){
    const session=new Party({
     pose:()=>lastPose,
     climate:v=>queued.wx=v,
+    lotus:(v,lag)=>{queued.lotus=v;queued.lotusLag=lag},
     people:(rows,id,replaying,serverTime)=>{
      // Reservations made while the game is loading have a bootstrap pose,
      // not coordinates to draw. Wait for the first real spawn.
@@ -218,6 +220,8 @@ window.xit={
   const out=queued;queued={};return JSON.stringify(out)
  },
  report(report){this.stats=JSON.parse(report)},
+ lotusView(value){inLotus=!!value;updateUI()},
+ lotus(raw){if(party)party.lotus=JSON.parse(raw)},
  weather(rev,sky){
   if(!party||!party.wx||!party.wx[6]||party.wx[0]!==rev)return;
   party.requestWx=[rev,sky];party.lastMoved=performance.now();party.schedule(0)

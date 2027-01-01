@@ -2,7 +2,7 @@ extends RefCounted
 # Packed offline. Leave each layer in its own mip chain, avoiding atlas bleed over joints.
 const MAPS=["fabric_color","fabric_bump","fabric_arm"]
 static func install(base:ShaderMaterial):
-	var file=FileAccess.open("res://campus/fabric.dat",FileAccess.READ)
+	var file=FileAccess.open("res://campus/fabric.dat",FileAccess.READ) if FileAccess.file_exists("res://campus/fabric.dat") else FileAccess.open_compressed("res://campus/fabric.gcz",FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
 	if file==null:
 		push_error("Missing surface layers")
 		return

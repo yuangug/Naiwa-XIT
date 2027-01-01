@@ -100,7 +100,14 @@ func init(w):
 	world=w
 	var info=world.json("fracture")
 	groups=info.groups
-	var rd=Reader.new(FileAccess.get_file_as_bytes(DATA+"fracture.dat"))
+	var index_bytes:PackedByteArray
+	if FileAccess.file_exists(DATA+"fracture.dat"):
+		index_bytes=FileAccess.get_file_as_bytes(DATA+"fracture.dat")
+	else:
+		var compressed=FileAccess.open_compressed(DATA+"fracture.gcz",FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
+		index_bytes=compressed.get_buffer(compressed.get_length())
+		compressed.close()
+	var rd=Reader.new(index_bytes)
 	if rd.a.slice(0,4).get_string_from_ascii()!="XBV4":
 		push_error("Wrong fracture atlas version")
 		file_errors+=1

@@ -54,3 +54,6 @@ https://github.com/azwosile/DeepSeek-whale-girl-3D/blob/main/docs/LICENSING.md
 https://github.com/yfqja/GPT-Niang-6.3-Model
 https://yfqja.github.io/GPT-Niang-6.3-Model/
 以上项目与本游戏没有官方合作或背书关系。
+
+3.9.0 莲池惊变
+白莲、魔丸的模型、武器、特效与战斗场景为本项目制作。配乐与对白使用为本项目生成的音频。

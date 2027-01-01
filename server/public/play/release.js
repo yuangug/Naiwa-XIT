@@ -17,15 +17,15 @@ export function downloadPanel(touch,invite){
  header.append($('fullscreen'));
  landing.querySelector('header').append(header);
  if(!invite){
-  $('pitch').textContent=touch?'和朋友开车逛校园，一起拆楼，随时复原。':'推荐使用 Windows 版，完整光影，单人可离线玩。';
+  $('pitch').textContent=touch?'破坏沙盒里击碎白莲，和朋友挑战魔丸。':'推荐 Windows 版　·　沙盒击碎莲池，挑战双阶段首领。';
  }
  if(inline){
-  $('pitch').insertAdjacentHTML('afterend','<div class="exe-row">'+external('download-win',win,ico('down')+'<span><b>下载 Windows 版</b><small>GitHub 最新版　·　64 位 EXE　·　约 1.93 GB</small></span>'+ico('out'),'win-gold')+'</div><div class="quick-play">网页直接玩<i></i></div>');
-  $('note').textContent='网页版首次约 700 MB，后续可复用缓存。';
+  $('pitch').insertAdjacentHTML('afterend','<div class="exe-row">'+external('download-win',win,ico('down')+'<span><b>下载 Windows 版</b><small>GitHub 最新版　·　64 位 EXE　·　约 2.13 GB</small></span>'+ico('out'),'win-gold')+'</div><div class="quick-play">网页直接玩<i></i></div>');
+  $('note').textContent='网页版首次约 790 MB，后续可复用缓存。';
  }
  const panel=document.createElement('dialog');
  panel.id='pc-download';panel.setAttribute('aria-labelledby','win-h');
- panel.innerHTML='<div class="win-heading"><div class="win-badge">'+ico('pc')+'</div><div><h2 id="win-h">Windows 电脑版</h2><small>64 位系统　·　单文件 EXE　·　约 1.93 GB</small></div><button id="pc-close" type="button" class="icon" aria-label="关闭下载说明" autofocus>'+ico('close')+'</button></div>'+
+ panel.innerHTML='<div class="win-heading"><div class="win-badge">'+ico('pc')+'</div><div><h2 id="win-h">Windows 电脑版</h2><small>64 位系统　·　单文件 EXE　·　约 2.13 GB</small></div><button id="pc-close" type="button" class="icon" aria-label="关闭下载说明" autofocus>'+ico('close')+'</button></div>'+
  '<p>推荐用电脑体验完整光影。下载后双击运行，可离线单人游玩，按 F2 与手机和网页玩家联机。</p>'+
  (invite?'<p id="win-invite">在电脑联机大厅输入房间码 <b></b></p>':'')+
  '<div class="win-actions">'+ (touch?'<button id="copy-release" class="win-gold" type="button">'+ico('copy')+'复制电脑版下载链接</button>':external('get-pc',win,ico('down')+'下载最新 EXE'+ico('out'),'win-gold'))+

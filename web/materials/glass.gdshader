@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled,blend_mix,depth_draw_never,specular_schlick_ggx;
+#include "res://materials/filter.gdshaderinc"
 varying vec3 surface_xyz;
 varying vec3 normal_ws;
 uniform vec3 key_dir=vec3(.69,.61,.38);
@@ -39,13 +40,21 @@ vec3 local_ibl(vec3 at,vec3 ray,vec3 sky,float roughness) {
 }
 
 #include "res://materials/windows.gdshaderinc"
+#include "res://materials/nature.gdshaderinc"
 void vertex(){
+	nature_sample=CUSTOM0;
 	surface_xyz=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	normal_ws=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 }
 void fragment(){
 	if(abs(CAMERA_POSITION_WORLD.y-reflection_clip.y)<.024 && distance(CAMERA_POSITION_WORLD.xz,reflection_clip.xz)<.13 && surface_xyz.y<reflection_clip.w-.024)discard;
 	if(dot(NORMAL,VIEW)<0.)NORMAL=-NORMAL;
+	float nrough=.5;
+	if(nature_kind()==12){
+		vec4 gl=nature_relief(12,UV2);
+		NORMAL=relief_normal(VERTEX,UV2,NORMAL,gl,.18);
+		nrough=gl.b;
+	}
 	vec3 dir=normalize(surface_xyz-CAMERA_POSITION_WORLD);
 	float facing=clamp(abs(dot(NORMAL,VIEW)),0.,1.);
 	float fres=pow(1.-facing,3.37);
@@ -63,7 +72,7 @@ void fragment(){
 	EMISSION=sky*(sheen+glint)*(indoor?.265:.632)*(1.-night*.863);
 	EMISSION=mix(EMISSION,display_rgb(EMISSION),.67);
 	if(!indoor && night>.001 && abs(normal_ws.y)<.51)EMISSION+=interior383(surface_xyz,normalize(normal_ws),dir,facing,night)*1.29;
-	ROUGHNESS=indoor?.106:.083+overcast*.032;
+	ROUGHNESS=specular_aa((indoor?.106:.083+overcast*.032)+(nrough-.5)*.067,NORMAL);
 	METALLIC=indoor?.035:.193;
 	SPECULAR=indoor?.588:.815;
 	ALPHA=(indoor?.154:.366+.041*h-.11*night)+fres*(indoor?.23:.441);

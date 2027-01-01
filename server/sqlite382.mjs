@@ -1,3 +1,4 @@
+import {syncLotus} from './lotus.mjs';
 import {climate,change,view} from './climate.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync,readFileSync} from 'node:fs';
@@ -13,6 +14,7 @@ export function init(){
   db.exec("BEGIN;"+readFileSync(new URL('./schema.sql',import.meta.url),'utf8')+";COMMIT;");
  }
  db.exec("CREATE TABLE IF NOT EXISTS climate383(room TEXT PRIMARY KEY REFERENCES camp(code) ON DELETE CASCADE, state TEXT NOT NULL)");
+ db.exec("CREATE TABLE IF NOT EXISTS lotus_room(room TEXT PRIMARY KEY REFERENCES camp(code) ON DELETE CASCADE, state TEXT NOT NULL)");
  db.exec(readFileSync(new URL('./directory.sql',import.meta.url),'utf8'));
 }
 export function close(){if(db)db.close()}
@@ -25,6 +27,7 @@ export const env={DB:{
   return {bind(...args){return {run(){return stmt(query).run(...args)},rows(){return {results:stmt(query).all(...args)}}}}}
  },
  // Called only after a successful join or authenticated monotone tick, inside its transaction.
+ lotus(code,...args){return syncLotus(stmt,code,...args)},
  climate(code,now,player,command){
   const row=stmt("SELECT state FROM climate383 WHERE room=?").get(code)
   const c=row?JSON.parse(row.state):climate(now,player)

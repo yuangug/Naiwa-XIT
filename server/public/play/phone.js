@@ -116,6 +116,15 @@ export function installTouch(bridge,canvas,toast){
   if(!ready)return;
   draw();adjustRate(hud[10])
  };
+ function lotusButtons(state){
+  const [,phase,paused,out]=state;
+  $('caps').innerHTML='<span></span><div class="touch-tools battle-tools">'+(paused?btn('lotus/exit',online?'退出房间':'返回沙盒','tool'):'')+btn('lotus/menu',paused?'继续':'菜单','tool','bars')+'</div>';
+  $('actions').innerHTML=paused||out?'':hold(1,'冲刺','sprint','run')
+    +hold(16,'射击','round primary-action','tap')
+    +(phase===2?btn('lotus/dash','闪身','round aim','tap'):hold(1024,'瞄准','round aim','tap'))
+    +hold(4,'跳跃','round secondary-action','jump');
+  $('radial').hidden=true;$('touch-message').textContent='';$('near-life').textContent='';$('hint').classList.remove('on');
+ }
  function competitionButtons(m,watch){
   $('caps').innerHTML='<span></span><div class="touch-tools battle-tools">'+btn('br/score','战绩','tool')+btn('br/map','地图','tool','map')+btn('br/pause','菜单','tool','bars')+'</div>';
   let html=hold(1,m===0?'冲刺':'加速','sprint','run');
@@ -183,12 +192,14 @@ export function installTouch(bridge,canvas,toast){
   phone.playing=!s;phone.menu=!!s||!!drawer;
   const br=Array.isArray(hud.at(-1))?hud.at(-1):null;
   el.classList.toggle('br-active',!!br);
+  const noStick=br?.[0]==='lotus'&&(br[2]||br[3]);
+  $('thumb').hidden=!!noStick;
   const sig=[s,m,a,w,br?br.join('-'):'',s==='pause'?time:0,hud[22],online,hud[19],hud[29],hud[32],hud[33],hud[39]==='seat'&&hud[42]==='起身',drawer,level].join('|');
   if(sig!==signature){
    const changed=signature;signature=sig;
    if(changed)reset();
    $('play-pad').hidden=phone.menu;
-   if(!phone.menu){if(br)competitionButtons(m,br[2]!==br[3]);else buttons(m,a,w)}
+   if(!phone.menu){if(br?.[0]==="lotus")lotusButtons(br);else if(br)competitionButtons(m,br[2]!==br[3]);else buttons(m,a,w)}
    panel(s,m,a,w);
    el.dataset.mode=m;el.classList.toggle('sandbox',a);
    if(!br&&!s&&!drawer&&m!==phone.lastMode){
@@ -259,8 +270,9 @@ export function installTouch(bridge,canvas,toast){
   }else if(h){
    t.mask=Number(h.dataset.hold);t.node=h;h.classList.add('held');
    if(t.mask===16)add('fire');
+   if(t.mask===4&&hud?.at(-1)?.[0]==='lotus')add('jump');
    if(t.mask===32)add('gun_tap');
-  }else if(stickID===null&&(e.target.closest('#thumb')||(e.clientX<innerWidth*.34&&e.clientY>innerHeight*.43))){
+  }else if(!$('thumb').hidden&&stickID===null&&(e.target.closest('#thumb')||(e.clientX<innerWidth*.34&&e.clientY>innerHeight*.43))){
    const thumb=$('thumb'),box=thumb.getBoundingClientRect();stickID=t.id;
    t.x=box.left+box.width/2;t.y=box.top+box.height/2;t.radius=box.width*.34;
    if(Math.hypot(e.clientX-t.x,e.clientY-t.y)>box.width*.64){t.x=e.clientX;t.y=e.clientY}

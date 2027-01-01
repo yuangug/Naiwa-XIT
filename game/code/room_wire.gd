@@ -17,6 +17,17 @@ static func hosts()->Array:
 
 static func setting()->String:
 	# Clipboard contents are never used as an arbitrary network destination.
+	if "--lotus-local" in OS.get_cmdline_user_args():
+		# Opt-in loopback / private IPv4 only. Never derive a host from a room code or a URL.
+		for option in OS.get_cmdline_user_args():
+			if option.begins_with("--lotus-host="):
+				var addr=option.trim_prefix("--lotus-host=")
+				if not addr.is_valid_ip_address() or addr.split(".").size()!=4:return ""
+				var parts=addr.split(".")
+				if parts[0]=="10" or (parts[0]=="192" and parts[1]=="168") or (parts[0]=="172" and int(parts[1])>=16 and int(parts[1])<=31):
+					return "http://"+addr+":8787/"
+				return ""
+		return "http://127.0.0.1:8787/"
 	var fallback=hosts()[0]
 	var filename=OS.get_executable_path().get_base_dir().path_join("联机服务器.txt")
 	if OS.has_feature("editor") or not FileAccess.file_exists(filename):return fallback
@@ -65,6 +76,7 @@ var player=""
 var key=""
 var serial=0
 var climate
+var lotus
 var seat=-1
 var tick=0
 var since=0
@@ -127,6 +139,7 @@ func send(op:String,timeout=7900):
 	elif op!="leave":body.pose=frame_pose
 	if op=="create" and listed:body.listed=true
 	if op=="sync":
+		if lotus:body.lotus=lotus.report()
 		if climate and climate.requested>=0:body.wx=climate.snapshot_request()
 		tick+=1
 		sent_syncs+=1
@@ -205,6 +218,7 @@ func finish():
 	if not obj.has_all(["people","log","more","now"]) or not obj.people is Array or not obj.log is Array:
 		failed("format");return
 	if climate:climate.receive_room(obj.get("wx"))
+	if lotus:lotus.receive(obj.get("lotus"),rtt)
 	recv_syncs+=1;acked+=inflight
 	pending=pending.slice(inflight)
 	inflight=0
@@ -234,6 +248,7 @@ func finish():
 	retries=0;channel=""
 	var idle=now-last_moved
 	var gap=(397 if idle<1900 else 875) if count<2 else (289 if idle>14000 else 102)
+	if lotus and (lotus.running or obj.get("lotus")!=null):gap=96
 	next_sync=now if obj.more or not pending.is_empty() or (climate and climate.requested>=0) else now+maxi(5,gap-rtt)
 
 func pump():

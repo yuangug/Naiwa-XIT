@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://materials/filter.gdshaderinc"
 uniform sampler2D shimmer : filter_linear_mipmap,repeat_enable;
 uniform sampler2D basin0 : filter_linear,repeat_disable;
 uniform sampler2D basin1 : filter_linear,repeat_disable;
@@ -40,7 +41,9 @@ uniform float overcast=0.;
 #include "res://materials/surface_map.gdshaderinc"
 #include "res://materials/field_finish.gdshaderinc"
 #include "res://materials/puddles.gdshaderinc"
+#include "res://materials/nature.gdshaderinc"
 void vertex(){
+	nature_sample=CUSTOM0;
 	p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	wn=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 	finish=int(UV.x+.5);
@@ -58,6 +61,33 @@ void fragment(){
 	vec3 em=vec3(0.);
 	float metal=0.;
 	float d=length(VERTEX);
+	int kind_n=nature_kind();
+	if(kind_n==20){
+		rgb=nature_tint();r=.923;spec=.16;
+	}else if(kind_n>0 && finish!=1 && finish!=3 && finish!=8 && finish!=25 && finish!=30){
+		vec4 pigment=nature_color(kind_n,UV2);
+		bool green=kind_n>=15 && kind_n<=18;
+		if(kind_n==16 && pigment.a<.376) discard;
+		vec4 grain_n=nature_relief(kind_n,UV2);
+		float fall=1.-smoothstep(24.,93.,d);
+		float strength=kind_n==10?.286:(green?.482:(kind_n==4?.88:.65));
+		NORMAL=relief_normal(VERTEX,UV2,NORMAL,grain_n,strength*fall);
+		rgb=pigment.rgb*mix(1.,grain_n.r,.68);
+		r=clamp(grain_n.b,.24,.97);
+		spec=green?.205:.326;
+		if(kind_n==10){
+			metal=.60;spec=.48;r=clamp(r*.82,.224,.73);
+		}else if(kind_n==12){
+			spec=.61;metal=.08;r=.224;
+		}else if(green){
+			r=max(.521,r);
+			float back=max(0.,dot(-n,key_dir));
+			em+=rgb*back*(1.-night)*.183;
+		}else if(kind_n<=9){
+			float wet=damp*(.32+.64*max(n.y,0.));
+			r=mix(r,.307,wet);rgb*=1.-wet*.086;
+		}
+	}else
 	if(finish==1){
 		vec3 tile=texture(grass,uv*.191).rgb;
 		vec3 tile2=texture(grass,uv*mat2(vec2(.074,.045),vec2(.045,-.074))+.461).rgb;
@@ -69,6 +99,14 @@ void fragment(){
 		vec2 bump=texture(fabric_bump,vec3(uv*.314,10.)).rg*2.-1.;
 		NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y)*.29);
 		r=.95;spec=.12;
+		if(kind_n==17){
+			vec4 turf=nature_color(17,UV2);
+			vec4 root_map=nature_relief(17,UV2);
+			float soft=1.-smoothstep(27.,97.,d);
+			rgb=mix(rgb,turf.rgb*(.75+.25*root_map.r),.66+.19*soft);
+			r=mix(.926,root_map.b,.46);
+			NORMAL=relief_normal(VERTEX,UV2,NORMAL,root_map,.514*soft);
+		}
 		if(grade>0. && n.y>.34 && d<146.) {
 			float cover=0.;
 			float level=-15.;
@@ -86,8 +124,8 @@ void fragment(){
 				float light=smoothstep(.315,.892,f.a*f2.a*2.347);
 				float gr=texture(asphalt,st).r;
 				vec3 bottom=level>.0?vec3(.115,.158,.144):vec3(.117,.107,.073);
-				vec2 edge=abs(fract(p.xz*mat2(vec2(3.288,2.276),vec2(-2.276,3.288)))-.5);
-				float seam=level>.0?smoothstep(.465,.50,max(edge.x,edge.y)):.0;
+				vec2 pool_grid=p.xz*mat2(vec2(3.288,2.276),vec2(-2.276,3.288));
+				float seam=level>.0?grid_aa(pool_grid,vec2(.035)):.0;
 				float depth=max(.01,level-p.y);
 				bottom*=.716+gr*1.187+f.b*.187-seam*.387;
 				bottom*=vec3(.724,.922,.954)+(.63+1.04*light)*(.761-night*.69);
@@ -102,10 +140,10 @@ void fragment(){
 			float mask=smoothstep(.179,.849,footprint);
 			if(mask>.0){
 				vec2 slab=p.xz*mat2(vec2(.82215,.56928),vec2(-.56928,.82215))*.493;
-				vec2 edge=abs(fract(slab)-.5);
-				float gap=smoothstep(.488,.5,max(edge.x,edge.y));
+				float slab_tint=mix(.5,hash(floor(slab)),key_aa(slab));
+				float gap=grid_aa(slab,vec2(.012));
 				float grit=texture(asphalt,p.xz*.32).r;
-				vec3 concrete=vec3(.192,.173,.149)*(.721+.633*grit+.179*hash(floor(slab)));
+				vec3 concrete=vec3(.192,.173,.149)*(.721+.633*grit+.179*slab_tint);
 				rgb=mix(rgb,concrete*(1.-.18*gap),mask);
 				NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)*n,mask*.892));
 			}
@@ -168,6 +206,11 @@ void fragment(){
 		em+=rgb*(.042+.06*glint);
 	}else if(finish==3){
 		vec2 loc=lib_plane(p.xz-vec2(-93.129,73.4));
+		if(kind_n==12){
+			vec4 gl=nature_relief(12,UV2);
+			NORMAL=relief_normal(VERTEX,UV2,NORMAL,gl,.154);
+			rgb=mix(rgb,nature_color(12,UV2).rgb,.32);
+		}
 		float facing=clamp(abs(dot(NORMAL,VIEW)),0.,1.);
 		bool focus=(abs(loc.x)<67. && abs(loc.y)<37.) || (abs(loc.x-153.636)<36. && abs(loc.y-105.86)<17.);
 		campus_pane(normalize(p-CAMERA_POSITION_WORLD),p,n,facing,focus,rgb,em,r,metal,spec);
@@ -249,5 +292,5 @@ void fragment(){
 	AO=COLOR.a*contact;
 	AO_LIGHT_AFFECT=.147;
 	ALBEDO=rgb*mix(1.,COLOR.a,.226);
-	ROUGHNESS=r;METALLIC=metal;SPECULAR=spec;EMISSION=em;
+	ROUGHNESS=specular_aa(r,NORMAL);METALLIC=metal;SPECULAR=spec;EMISSION=em;
 }

@@ -18,10 +18,10 @@ void walk_finish(vec3 point,float d,inout vec3 rgb,inout float rough,inout float
 	if(abs(z-.005)>.016)return;
 	float dist=(y-r.x)*sqrt(1.+incline*incline);
 	float run=dist+sign(x)*walk_phase;
-	float seam=abs(fract(run/walk_config.y+.5)-.5)*walk_config.y;
+	float seam=run/walk_config.y;
 	float rib=smoothstep(.48,.66,cos(96.37*across));
-	float fine=1.-smoothstep(2.,10.,d);
-	float groove=1.-smoothstep(.003,.012+.00051*d,seam);
+	float fine=(1.-smoothstep(2.,10.,d))*(1.-smoothstep(.15,.55,fwidth(across)*15.338));
+	float groove=band_aa(seam,-.0075/walk_config.y,.015/walk_config.y,fwidth(seam));
 	vec3 belt=mix(vec3(.135,.151,.158),vec3(.049,.059,.067),mix(.32,rib,fine));
 	belt*=1.-.75*groove;
 	float edge=smoothstep(.703,.718,abs(across))*(1.-smoothstep(.742,.751,abs(across)));

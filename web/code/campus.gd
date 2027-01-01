@@ -77,6 +77,8 @@ static func sh(path:String):
 func palette():
 	var base: ShaderMaterial = sh("campus")
 	preload("res://code/surfaces.gd").install(base)
+	var nature_bank=preload("res://code/nature.gd").maps()
+	base.set_shader_parameter("nature_pack",nature_bank)
 	# RG stores the diffuse occlusion and the amount of skylight + fixture light.
 	var buffer=FileAccess.get_file_as_bytes(DIR+"lamplit.dat")
 	var xres=buffer.decode_u32(0);var yres=buffer.decode_u32(4)
@@ -117,10 +119,12 @@ func palette():
 	stack.create_from_images(textures)
 	base.set_shader_parameter("surfs",stack)
 	ground=sh("web_ground")
-	for name in ["fabric_color","fabric_bump","fabric_arm","ground_cover","buried","surfs","climate","roof_exposure"]:
+	ground.set_shader_parameter("nature_pack",nature_bank)
+	for name in ["fabric_color","fabric_bump","ground_cover","buried","surfs","climate","roof_exposure"]:
 		ground.set_shader_parameter(name,base.get_shader_parameter(name))
 	lm.append(base)
 	lm.append(sh("glass"))
+	lm[1].set_shader_parameter("nature_pack",nature_bank)
 	lm.append(sh("water"))
 	shoots=sh("shoots")
 	for i in 2:
@@ -141,6 +145,7 @@ func palette():
 	for mode in 3:
 		var mat: ShaderMaterial=sh("trees")
 		mat.set_shader_parameter("mode",mode)
+		mat.set_shader_parameter("nature_pack",nature_bank)
 		mat.set_shader_parameter("canopy",load(ART+("distant.png" if mode==2 else "canopy.png")))
 		mat.set_shader_parameter("bark",load(ART+"chinese_cedar_bark_color.jpg"))
 		mat.set_shader_parameter("bark_relief",load(ART+"chinese_cedar_bark_normal.jpg"))
@@ -222,10 +227,11 @@ func atmosphere():
 	lights.directional_shadow_split_2=.254
 	lights.directional_shadow_split_3=.541
 	lights.directional_shadow_fade_start=.823
-	lights.shadow_bias=.018
-	lights.shadow_normal_bias=.435
+	# Texel-scaled normal offset protects grazing faces at every shadow split.
+	lights.shadow_bias=.034
+	lights.shadow_normal_bias=1.88
 	lights.shadow_opacity=.973
-	lights.shadow_blur=1.19
+	lights.shadow_blur=.93
 	lights.light_angular_distance=.45
 	lights.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	lamp_group=Node3D.new()

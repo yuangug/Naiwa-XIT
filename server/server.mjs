@@ -117,7 +117,7 @@ async function handle(req,res){
  }
  if(path==='/health'&&req.method==='GET'){
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
-  return res.end(JSON.stringify({ok:true,weather:1,battle:382,accepted:[381,382],directory:1,version:m.version,rev:m.rev,mobile:phone?.rev??null,parts:blocks.size}));
+  return res.end(JSON.stringify({ok:true,lotus:2,weather:1,battle:382,accepted:[381,382],directory:1,version:m.version,rev:m.rev,mobile:phone?.rev??null,parts:blocks.size}));
  }
  if((path==='/api/rooms'||path==='/api/rooms382'||path==='/api/match')&&req.method==='POST'){
   if(Number(req.headers['content-length'])>32000)return httpError(res,413);

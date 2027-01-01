@@ -160,6 +160,7 @@ func run_session(create:bool,visible=false):
 	public_create=visible and create and server!=Wire.PREVIOUS
 	wire=Wire.new()
 	wire.climate=game.weather
+	wire.lotus=game.lotus
 	wire.configure(server)
 	wire.begin("" if create else Wire.parse_code(entry),game.player.avatar.index,public_create)
 
@@ -269,6 +270,7 @@ func leave():
 	clear_listing()
 	retire()
 	if not active:return
+	game.lotus.reset_room()
 	game.weather.disconnect_room()
 	active=false;seat=-1
 	for rec in people.values():rec.body.queue_free()
@@ -521,10 +523,12 @@ func apply_event(a,silent:bool):
 		var radius=float(a[12])
 		var first=int(a[13])==1
 		var ids=[]
+		var pond_burst=false
 		var painted={}
 		for i in range(14,a.size()):
 			var k=int(a[i])
 			if k<0 or k>=atlas.removed.size() or atlas.removed[k]:continue
+			if k>=247711 and k<247845:pond_burst=true;continue
 			atlas.remove_panel(k)
 			ids.append(k)
 			if kind<0:continue
@@ -536,7 +540,7 @@ func apply_event(a,silent:bool):
 				var patch=Vector4(point.x,point.y,point.z,radius*1.176+.371)
 				mi.set_instance_shader_parameter("scorch_a",patch)
 				painted[t]=true;atlas.burns[t]=patch
-		if kind!=-2:arena.marks.stamp(point,radius,ids,atlas,kind==-1)
+		if kind!=-2 and not pond_burst:arena.marks.stamp(point,radius,ids,atlas,kind==-1)
 		if not silent and point.distance_to(game.player.position)<226.:
 			if not ids.is_empty():arena.release(ids,point,dir,power,kind)
 			if first and kind!=-2:

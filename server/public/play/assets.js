@@ -4,7 +4,16 @@ import {warm} from './warm.js';
 import {registerVista} from './vista.js';
 const url=key=>'/api/game/'+key;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const sha=async buf=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),b=>b.toString(16).padStart(2,'0')).join('');
+// Optional LAN play over a private IPv4 address. Validate the same content
+// hashes even where the browser only provides Web Crypto on secure origins.
+const localSubnet=location.protocol==='http:'&&/^(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\./.test(location.hostname)&&/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname);
+let localDigest;
+const sha=async buf=>{
+ if(crypto.subtle)return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(!localSubnet)throw Error('请使用 HTTPS 地址。');
+ localDigest??=import('./js-sha256-0.11.1.js').then(()=>window.sha256);
+ return (await localDigest)(new Uint8Array(buf))
+};
 const cachePromise=(async()=>{try{return await caches.open('xit-original-v1')}catch{return null}})();
 const MEG=1e6;
 export async function block(hash,bytes,tile=null){
@@ -109,7 +118,7 @@ function script(path){
  });
 }
 export async function launch(canvas,bridge,progress,log,fail){
- if(!window.WebAssembly||!window.crypto?.subtle||!window.DecompressionStream)throw Error('请用新版 Safari、Chrome 或 Edge 浏览器打开链接。');
+ if(!window.WebAssembly||(!window.crypto?.subtle&&!localSubnet)||!window.DecompressionStream)throw Error('请用新版 Safari、Chrome 或 Edge 浏览器打开链接。');
  const temp=document.createElement('canvas').getContext('webgl2');
  if(!temp)throw Error('需要 WebGL 2。请打开浏览器的图形加速，或换用支持的电脑。');
  temp.getExtension('WEBGL_lose_context')?.loseContext();
