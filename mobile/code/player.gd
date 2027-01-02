@@ -656,6 +656,7 @@ func fly(dt,x,z,view,rise):
 	grounded=air_height<.127;over_ground=0.
 
 func tick(dt:float,d:Dictionary):
+	world.space.follow(position)
 	idle+=dt
 	last_collision_time=maxf(0.,last_collision_time-dt)
 	land=maxf(land-3.68*dt,0.)

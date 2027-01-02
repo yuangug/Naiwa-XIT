@@ -70,13 +70,25 @@ func ring(k:int,m):
 	mi.mesh=band.commit();mi.name="Escapement_%d"%(k+1)
 	mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi);wheels.append(mi)
+var mesh_library:Resource
 func configure(flower):
 	garden=flower
 	var m=polish(Color.WHITE,.241,.665)
 	m.vertex_color_use_as_albedo=true
 	m.vertex_color_is_srgb=true;m.emission_enabled=false
 	m.cull_mode=BaseMaterial3D.CULL_DISABLED
-	for k in 6:ring(k,m)
+	var data=preload("res://lotus_battle/orb.gd").fixed_parts()
+	mesh_library=data
+	if data:
+		for mesh in data.get_meta("wheels"):
+			var mi=MeshInstance3D.new()
+			mi.mesh=mesh
+			mi.material_override=m
+			mi.name="Escapement_%d"%(wheels.size()+1)
+			mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi);wheels.append(mi)
+	else:
+		for k in 6:ring(k,m)
 	band=null
 	sleeves=barrel(10,Color("#4c5251"),.13,.813)
 	shafts=barrel(10,BRASS,.23,.712)

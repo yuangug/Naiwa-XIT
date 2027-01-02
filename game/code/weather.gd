@@ -49,12 +49,23 @@ func setup(host):
 	add_child(night_scene);night_scene.setup(self)
 func activate():
 	if field:return
-	field=Image.new()
-	var ok=field.load_png_from_buffer(FileAccess.get_file_as_bytes("res://campus/rain_cover.dat"))
-	if ok!=OK:
+	# The mask is stored in the exact upload format. Keep compatibility with PNG source packs.
+	var raw=FileAccess.get_file_as_bytes("res://campus/rain_cover.dat")
+	if raw.size()>16 and raw.decode_u32(0)==0x32564f43:
+		var width=int(raw.decode_u32(4))
+		var height=int(raw.decode_u32(8))
+		var mode=int(raw.decode_u32(12))
+		if width==2560 and height==1600 and mode in [FileAccess.COMPRESSION_ZSTD,FileAccess.COMPRESSION_DEFLATE]:
+			var data=raw.slice(16).decompress(width*height*2,mode)
+			if data.size()==width*height*2:field=Image.create_from_data(width,height,false,Image.FORMAT_RG8,data)
+	else:
+		var original=Image.new()
+		if original.load_png_from_buffer(raw)==OK:
+			original.convert(Image.FORMAT_RG8)
+			field=original
+	if not field:
 		push_error("Cannot read rain mask")
-		field=Image.create(1,1,false,Image.FORMAT_RGB8)
-	field.convert(Image.FORMAT_RG8)
+		field=Image.create(1,1,false,Image.FORMAT_RG8)
 	hm=ImageTexture.create_from_image(field)
 	for m in ground_materials:m.set_shader_parameter("ceiling_map",hm)
 	if not lightweight and ResourceLoader.exists("res://code/floor_mirror.gd"):
@@ -74,9 +85,14 @@ func activate():
 	drops.custom_aabb=AABB(Vector3(-18,-14,-18),Vector3(36,28,36))
 	var rng=RandomNumberGenerator.new()
 	rng.seed=76018
-	for i in drops.instance_count:
-		drops.set_instance_transform(i,Transform3D.IDENTITY)
-		drops.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),rng.randf()))
+	# 3x4 identity and the same four RNG calls per drop, one upload instead of 46k server calls.
+	var packed=PackedFloat32Array()
+	packed.resize(drops.instance_count*16)
+	for base in range(0,packed.size(),16):
+		packed[base]=1.;packed[base+5]=1.;packed[base+10]=1.
+		packed[base+12]=rng.randf();packed[base+13]=rng.randf()
+		packed[base+14]=rng.randf();packed[base+15]=rng.randf()
+	drops.buffer=packed
 	fall=MultiMeshInstance3D.new()
 	fall.multimesh=drops
 	fall.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -94,7 +110,11 @@ func activate():
 		tile.material=spray
 		planes.mesh=tile
 		planes.instance_count=36*36*4
-		for j in planes.instance_count:planes.set_instance_transform(j,Transform3D.IDENTITY)
+		var surface=PackedFloat32Array()
+		surface.resize(planes.instance_count*12)
+		for base in range(0,surface.size(),12):
+			surface[base]=1.;surface[base+5]=1.;surface[base+10]=1.
+		planes.buffer=surface
 		planes.custom_aabb=AABB(Vector3(-8.,-8.,-8.),Vector3(16.,16.,16.))
 		impacts=MultiMeshInstance3D.new()
 		impacts.multimesh=planes

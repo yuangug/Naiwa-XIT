@@ -49,9 +49,60 @@ export async function block(hash,bytes,tile=null){
   finally{clearTimeout(timer)}
  }
 }
+// Only verified blocks enter this queue. Keep the original zlib copy for retries
+// and old clients. Hand off expanded data once, bounded by the cache budget.
+class Facades{
+ constructor(meta){
+  this.worker=null;this.jobs=new Map();this.timeout=0;this.disabled=false;
+  this.hot=new Map();this.bytes=0;this.revision=meta.rev;
+  this.cap=meta.mobile?8*1024*1024:18*1024*1024;
+ }
+ abort(){
+  this.disabled=true;
+  this.worker?.terminate();this.worker=null;
+  for(const job of this.jobs.values())job(null);
+  this.jobs.clear();
+ }
+ async expand(id,buf){
+  if(this.disabled||buf.byteLength<65536||buf.byteLength<5)return null;
+  const size=new DataView(buf).getUint32(0,true);
+  if(size+4>this.cap)return null;
+  if(!this.worker){
+   try{
+    const w=new Worker(new URL('./facade-worker.js?v='+this.revision,import.meta.url));
+    w.onmessage=({data})=>{
+     const finish=this.jobs.get(data.id);
+     if(!finish)return;
+     this.jobs.delete(data.id);
+     finish(data.raw);
+     if(!this.jobs.size)this.timeout=setTimeout(()=>{
+      if(this.worker===w&&!this.jobs.size){w.terminate();this.worker=null}
+     },30000);
+    };
+    w.onerror=w.onmessageerror=()=>this.abort();
+    this.worker=w;
+   }catch{this.abort();return null}
+  }
+  clearTimeout(this.timeout);
+  const raw=await new Promise(resolve=>{
+   const deadline=setTimeout(()=>this.abort(),1500);
+   this.jobs.set(id,data=>{clearTimeout(deadline);resolve(data)});
+   // Keep the checked source available if a worker is unavailable or interrupted.
+   try{this.worker.postMessage({id,buf})}catch{this.abort()}
+  });
+  if(!raw||raw.length!==size+4)return null;
+  while(this.bytes+raw.length>this.cap&&this.hot.size)this.drop(this.hot.keys().next().value);
+  this.hot.set(id,raw);this.bytes+=raw.length;
+ }
+ drop(id){
+  const raw=this.hot.get(id);
+  if(raw){this.hot.delete(id);this.bytes-=raw.byteLength}
+  return raw;
+ }
+}
 export class ExportData{
  constructor(meta,report){
-  this.meta=meta;this.report=report;this.total=meta.wasm.total+meta.pck.total;
+  this.meta=meta;this.facades=new Facades(meta);this.report=report;this.total=meta.wasm.total+meta.pck.total;
   this.count=0;this.hits=0;this.activity=0;this.tiles=new Map();this.busy=new Map();
   this.faults=new Map();this.queue=[];this.bytes=0;this.downloads=0;
  }
@@ -94,20 +145,21 @@ export class ExportData{
   const [pack]=this.meta.packs[idx];
   try{
    const [buf]=await block(hash,len,[pack,len,'bytes='+start+'-'+(start+len-1)]);
+   await this.facades.expand(id,buf);
    this.tiles.set(id,new Uint8Array(buf));this.bytes+=len;this.faults.delete(id);
    while(this.bytes>(this.meta.mobile?15:48)*MEG&&this.tiles.size>(this.meta.mobile?10:25)){
     const oldest=this.tiles.keys().next().value;
-    this.bytes-=this.tiles.get(oldest).length;this.tiles.delete(oldest);
+    this.bytes-=this.tiles.get(oldest).length;this.tiles.delete(oldest);this.facades.drop(oldest);
    }
   }catch(e){
    this.faults.set(id,Date.now()+(e.quota?3600000:5000));
    console.warn('等待建筑分块重试',id,e.message);
   }finally{this.downloads--;this.busy.delete(id);this.next()}
  }
- tile(id){
+ tile(id,expanded=false){
   const t=this.tiles.get(id);
   if(t){this.tiles.delete(id);this.tiles.set(id,t)}
-  return t;
+  return (expanded&&this.facades.drop(id))||t;
  }
 }
 function script(path){

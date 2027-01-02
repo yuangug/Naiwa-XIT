@@ -49,3 +49,14 @@ Thumbs.db
 /server/blocks/
 /server/public/play/manifest.json
 /server/public/play/phone.json
+
+# Android build products and signing material
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+*.p12
+*.dpapi
+/android/android/
+/android/.gradle/

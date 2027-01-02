@@ -233,7 +233,7 @@ window.xit={
  want(tile,urgent){this.data.want(tile,urgent)},
  available(tile){return this.data.tiles.has(tile)},
  failed(tile){return this.data.failed(tile)},
- tile(tile){return this.data.tile(tile)}
+ tile(tile,expanded=false){return this.data.tile(tile,expanded)}
 };
 if(mobile)installTouch(window.xit,canvas,toast);
 downloadPanel(mobile,ref||invited);

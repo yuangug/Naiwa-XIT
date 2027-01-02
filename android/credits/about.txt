@@ -1,0 +1,26 @@
+奶蛙游厦工 • 个人非商业校园体验
+
+Campus model L   |   厦门工学院三维校园重建，依据原始实拍、卫星轮廓和使用者校正。部分尺寸与室内配置按照片估建。项目非官方作品。校名及校徽用于环境复原。
+Naiwa 3D Models   |   Copyright (c) 2026 sheepbooy
+https://github.com/sheepbooy/naiwa-models
+https://creativecommons.org/licenses/by-nc/4.0/
+20 款 32k 轻量角色。游戏内使用的模型添加了姿态、比例和实时材质调整，选角头像由模型实时渲染。按 CC BY-NC 4.0 保留署名，仅供非商业用途。授权原文见 naiwa.txt。
+Poly Haven   |   https://polyhaven.com/license   |   CC0
+Textures and derived foliage from asphalt_02, grass_path_2, leafy_grass, chinese_cedar_bark, island_tree_01–03, jacaranda_tree, searsia_burchellii, searsia_lucida and tree_small_02.
+Godot Engine   |   https://godotengine.org/license   |   MIT
+完整许可与第三方说明见 Godot_LICENSE.txt 及 Godot_COPYRIGHT.txt。程序、载具、物理碎片、游戏音效均为本项目制作。
+
+主图书馆、怀德大厦及路面采用的扫描材质见 Surfaces.txt。为实时显示调整了颜色、比例、粗糙度和法线强度。
+
+天空及植物  |  https://polyhaven.com/license  |  CC0
+kloofendal_48d_partly_cloudy_puresky, mud_road_puresky, qwantani_sunset_puresky, qwantani_dusk_2_puresky. 叶片使用 tree_small_02 及 jacaranda_tree 的纹理。已为实时渲染重做色调、边缘和细枝。
+行人  |  MakeHuman Community / MPFB  |  CC0 基础模型、形变和服饰
+https://static.makehumancommunity.org/mpfb/faq/can_i_sell_models.html
+https://static.makehumancommunity.org/assets/assetpacks.html
+衣物与头发等来自系统素材包 makehuman_system_assets_cc0。衣着为 male_casualsuit01、03、05、06 与 female_casualsuit01。项目另外制作了人物搭配、骨架、动作和背包。所有行人均为虚拟角色。
+
+定位参考  |  © OpenStreetMap contributors  |  https://www.openstreetmap.org/copyright
+园区与楼位参考 OSM 公开数据和校方图文。园路转折、铺装、景观构件与地形在游戏中重建。部分尺寸及不清晰处为估建，详见随附 Credits 文件夹。
+
+3.7.1 音效　·　树干与树冠、灌木、石材碰撞
+使用 OpenAI Sound 生成的原创拟音素材，经剪辑、分层、调速和均衡处理后加入游戏。未采集校园现场声或玩家麦克风。

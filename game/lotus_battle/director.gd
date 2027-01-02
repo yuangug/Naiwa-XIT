@@ -78,15 +78,53 @@ func struck(k):
 	pending_id=k
 	pending_ms=Time.get_ticks_msec()
 
+# This job owns the result until wait_for_task_completion(). It has no
+# Node or scene reference. Pressing fire immediately still uses the normal path.
+var prior_media=[]
+var media_job=-1
+var last_near=0
+static func _read_lotus_media(out:Array):
+	var index={}
+	var samples={}
+	for file in ["score","eclipse"]:
+		Audio.read_bank(file,index,samples,false)
+	out.append(index)
+	out.append(samples)
+	out.append(Hud.desktop_faces())
+
+func _join_media():
+	if media_job>=0:
+		WorkerThreadPool.wait_for_task_completion(media_job)
+		media_job=-1
+
+func _exit_tree():
+	_join_media()
+	prior_media.clear()
+
+func _process(_dt):
+	if not arena or boss:return
+	var now=Time.get_ticks_msec()
+	if media_job>=0 and WorkerThreadPool.is_task_completed(media_job):_join_media()
+	if arena.enabled and not game.battle.in_mode and game.show=="" and player.position.distance_squared_to(Encounter.O)<64.*64.:
+		last_near=now
+		if media_job<0 and prior_media.is_empty() and OS.get_processor_count()>=4:
+			media_job=WorkerThreadPool.add_task(_read_lotus_media.bind(prior_media),false,"Lotus sound banks and typefaces")
+	elif media_job<0 and not prior_media.is_empty() and (not arena.enabled or now-last_near>20000):
+		prior_media.clear()
+
 func prepare():
 	if boss:return
-	music=Audio.new();add_child(music);music.configure(false)
+	_join_media()
+	var cached=prior_media if prior_media.size()==3 else null
+	set_process(false)
+	music=Audio.new();add_child(music);music.configure(false,cached)
 	boss=Encounter.new();boss.net=self;add_child(boss);boss.build(w,arena,player,music)
 	sight=preload("res://lotus_battle/sight.gd").new()
 	add_child(sight)
 	sight.configure(self,false)
 	var canvas=CanvasLayer.new();canvas.layer=16;add_child(canvas)
-	hud=Hud.new();canvas.add_child(hud);hud.start(self)
+	hud=Hud.new();canvas.add_child(hud);hud.start(self,cached[2] if cached else null)
+	prior_media.clear()
 
 func start():
 	var id0=pending_id if pending_id>=0 else 247811

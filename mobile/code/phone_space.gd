@@ -9,6 +9,16 @@ var recent={}
 var frame=0
 var center=Vector2i(-9999,-9999)
 var pinned={}
+var by_id={}
+var upcoming=[]
+var full_physics=false
+var pending_loaded=0
+var pending_aborted=0
+var safety_loads=0
+var worst_follow=0
+var max_work=0
+var last_service=-1
+const PREFETCH_US=2300
 var loads=0
 var frees=0
 var failures=0
@@ -38,33 +48,42 @@ static func cell(p:Vector3)->Vector2i:
 func remember(tile:int,file:String,box:AABB):
 	var lo=cell(box.position-Vector3(10.,0.,10.))
 	var hi=cell(box.end+Vector3(10.,0.,10.))
-	var desc=[tile,file]
+	var desc=[tile,file,Vector2(box.position.x,box.position.z),Vector2(box.end.x,box.end.z)]
+	by_id[tile]=desc
 	for i in range(lo.x,hi.x+1):
 		for j in range(lo.y,hi.y+1):
 			var v=Vector2i(i,j)
 			if not buckets.has(v):buckets[v]=[]
 			buckets[v].append(desc)
 
-func ensure(key:Vector2i):
-	if recent.has(key):
-		recent[key]=frame
-		for entry in buckets.get(key,[]):
-			if active.has(entry[0]):active[entry[0]][1]=frame
+# Resource copies supplied by the high detail stream keep precedence.
+func load_item(item):
+	var id=item[0]
+	var current=active.get(id)
+	if current!=null:
+		current[1]=frame
 		return
+	var rec=world.blocks[id]
+	var shape=load(world.DIR+item[1]+"_hit.res")
+	if not shape:
+		failures+=1
+		return
+	if world.Apron.active(id,world.apron_tiles):shape=world.Apron.shape(shape)
+	if rec.shape==null:rec.shape=shape
+	if rec.collider.shape==null:rec.collider.shape=shape
+	active[id]=[shape,frame]
+	loads+=1
+
+func base_for_detail(tile:int):
+	var item=by_id.get(tile)
+	if item!=null:load_item(item)
+
+func ensure(key:Vector2i):
+	if recent.get(key,-1)==frame:return
 	recent[key]=frame
 	var group=buckets.get(key)
 	if group==null:return
-	for item in group:
-		var id=item[0]
-		if active.has(id):
-			active[id][1]=frame;continue
-		var rec=world.blocks[id]
-		var shape=load(world.DIR+item[1]+"_hit.res")
-		if not shape:failures+=1;continue
-		if world.Apron.active(id,world.apron_tiles):shape=world.Apron.shape(shape)
-		rec.shape=shape
-		if rec.collider.shape==null:rec.collider.shape=shape
-		active[id]=[shape,frame];loads+=1
+	for item in group:load_item(item)
 
 func ray(a:Vector3,b:Vector3,mask:int):
 	if (mask&(1|32|64|128|256|1024))==0:return
@@ -91,6 +110,7 @@ func probe(pos:Vector3):
 func expire():
 	for q in recent.keys():
 		if frame-recent[q]>2:recent.erase(q)
+	var prior=frees
 	for id in active.keys():
 		if pinned.has(id):active[id][1]=frame;continue
 		var entry=active[id]
@@ -99,19 +119,51 @@ func expire():
 		if rec.shape!=entry[0] or rec.collider.shape!=entry[0] or rec.collider.disabled:continue
 		rec.collider.shape=null;rec.shape=null
 		active.erase(id);frees+=1
-	if frees>0:recent.clear()
+	if frees>prior:recent.clear()
 
+# On arrival the entire centre cell plus its original 10 m overlap is synchronous.
+# Ray and camera queries demand-load every crossed cell before querying the engine.
+# Rigid-body and match modes keep the full pinned halo immediately.
 func follow(pos:Vector3):
 	var key=cell(pos)
-	if key==center:return
+	if key==center and world.party==full_physics:return
+	var start=Time.get_ticks_usec()
+	full_physics=world.party
 	center=key;frame+=1
 	pinned.clear()
+	pending_aborted+=upcoming.size()
+	upcoming.clear()
+	var local=Vector2(pos.x,pos.z)
+	var before=loads
+	ensure(center)
 	for i in range(key.x-2,key.x+3):
 		for j in range(key.y-2,key.y+3):
 			var q=Vector2i(i,j)
-			ensure(q)
-			for entry in buckets.get(q,[]):pinned[entry[0]]=true
+			for entry in buckets.get(q,[]):
+				var id=entry[0]
+				if pinned.has(id):continue
+				pinned[id]=true
+				if active.has(id):continue
+				var delta=local-local.clamp(entry[2],entry[3])
+				if full_physics or delta.length_squared()<=19.*19.:load_item(entry)
+				else:upcoming.append([delta.length_squared(),entry])
+	upcoming.sort_custom(func(a,b):return a[0]>b[0])
+	safety_loads+=loads-before
 	expire()
+	worst_follow=maxi(worst_follow,Time.get_ticks_usec()-start)
+
+func pump():
+	var epoch=Engine.get_process_frames()
+	if last_service==epoch or upcoming.is_empty():return
+	last_service=epoch
+	var start=Time.get_ticks_usec()
+	while not upcoming.is_empty():
+		var item=upcoming.pop_back()[1]
+		if not active.has(item[0]) and pinned.has(item[0]):
+			load_item(item)
+			pending_loaded+=1
+		if Time.get_ticks_usec()-start>=PREFETCH_US:break
+	max_work=maxi(max_work,Time.get_ticks_usec()-start)
 
 func register_city(mi:MeshInstance3D,key:String,ext:Array,level:int):
 	city.append([mi,key,Vector2(ext[0],ext[1]),Vector2(ext[2],ext[3])*.5,level])

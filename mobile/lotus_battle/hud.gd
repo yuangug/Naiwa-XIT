@@ -21,11 +21,14 @@ var numerals:Font
 var vignette:Texture2D
 var theme_id=0
 var warmed=false
+var campus_face:FontFile
 func font(names,weight):
 	if OS.has_feature("web"):
+		if campus_face:return campus_face
 		var ff=FontFile.new()
 		ff.data=FileAccess.get_file_as_bytes("res://lotus_battle/campus_cn.dat")
 		ff.antialiasing=TextServer.FONT_ANTIALIASING_GRAY
+		campus_face=ff
 		return ff
 	var m=SystemFont.new()
 	m.font_names=PackedStringArray(names);m.font_weight=weight

@@ -2,10 +2,10 @@ config_version=5
 
 [application]
 config/name="奶蛙游厦工"
-config/version="3.9.0"
+config/version="3.9.1"
 config/icon="res://art/portrait_heart.png"
 config/use_custom_user_dir=true
-config/custom_user_dir_name="XIT-Naiwa"
+config/custom_user_dir_name="XIT-Naiwa-Performance"
 run/main_scene="res://world.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/bg_color=Color(0.026,0.066,0.073,1)
@@ -23,6 +23,7 @@ window/vsync/vsync_mode=1
 window/dpi/allow_hidpi=true
 
 [rendering]
+limits/global_shader_variables/buffer_size=131072
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 rendering_device/driver.windows="vulkan"

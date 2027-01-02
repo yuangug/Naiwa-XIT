@@ -88,6 +88,19 @@ class Reader:
 		return a.slice(pos-n,pos)
 	func arr(t,w,n=-1):
 		if n<0:n=val()
+		# XBV4 stores single-precision channels in Godot's packed array order.
+		# The two already-consumed words can temporarily hold a local header.
+		# Restore them before returning, including on failure. No object decoding.
+		if pos>=8 and n>=0 and n<=(a.size()-pos)/w:
+			var start:=pos-8
+			var kept:=a.decode_u64(start)
+			a.encode_u32(start,typeof(t))
+			a.encode_u32(start+4,n)
+			var output=a.decode_var(start,false)
+			a.encode_u64(start,kept)
+			if typeof(output)==typeof(t) and output.size()==n:
+				pos+=w*n
+				return output
 		var head:=var_to_bytes(t)
 		head.encode_u32(4,n)
 		head.append_array(a.slice(pos,pos+w*n))
@@ -162,12 +175,15 @@ class DecodeJob:
 		if data.size()<5:
 			push_error("Missing fracture tile "+str(tile))
 			return null
-		var n=data.decode_u32(0)
-		var raw=data.slice(4).decompress(n,FileAccess.COMPRESSION_DEFLATE)
-		if raw.size()!=n:
+		var header=data.decode_u32(0)
+		var start=4 if (header&0x80000000)!=0 else 0
+		var n=header&0x7fffffff
+		var raw=data if start else data.slice(4).decompress(n,FileAccess.COMPRESSION_DEFLATE)
+		if raw.size()!=n+start:
 			push_error("Invalid fracture tile "+str(tile))
 			return null
 		var rd=Reader.new(raw)
+		rd.pos=start
 		var surfaces=[]
 		for s in rd.val():
 			var code=rd.val()
@@ -184,10 +200,16 @@ class DecodeJob:
 			surfaces.append([code,a,indices,ranges,rd.table()])
 		var item={"surfaces":surfaces,"faces":rd.v3(),"coarse":rd.v3(),"pieces":rd.table(),"bytes":n}
 		if Apron.active(tile,apron_tiles):
-			for s in surfaces:Apron.adjust(s[1])
-			item.faces=Apron.positions(item.faces)
-			item.coarse=Apron.positions(item.coarse)
-		if rd.pos!=n:
+			# Optional AP01 trailer on a checksummed range. The local export has the
+			# exact point and normal transforms already baked; old servers stay valid.
+			if raw.size()-rd.pos==4 and raw.decode_u32(rd.pos)==0x31305041:
+				rd.pos+=4
+				item.bytes-=4
+			else:
+				for s in surfaces:Apron.adjust(s[1])
+				item.faces=Apron.positions(item.faces)
+				item.coarse=Apron.positions(item.coarse)
+		if rd.pos!=n+start:
 			push_error("Unaligned fracture data")
 			return null
 		return item
@@ -205,10 +227,16 @@ func prime(tile:int):
 	bridge.want(tile,dirty.has(tile))
 
 func prime_point(contact:Vector3,r:float):
+	var queued:Dictionary={}
+	var radius_sq=(r+2.84)*(r+2.84)
 	for bucket in neighbors_in_radius(contact,r+2.84):
 		for k in bucket:
-			if removed[k] or box_centers[k].distance_squared_to(contact)>(r+2.84)*(r+2.84):continue
-			for i in range(tile_offsets[k],tile_offsets[k+1]):prime(links[i])
+			if removed[k] or box_centers[k].distance_squared_to(contact)>radius_sq:continue
+			for i in range(tile_offsets[k],tile_offsets[k+1]):
+				var candidate:=links[i]
+				if queued.has(candidate):continue
+				queued[candidate]=true
+				prime(candidate)
 			if read_tasks.size()>=MAX_READS:return
 
 func drain_reads(force:bool):
@@ -230,7 +258,7 @@ func fetch(tile:int):
 		prime(tile)
 		return null
 	var start_usec=Time.get_ticks_usec()
-	var buffer=bridge.tile(tile)
+	var buffer=bridge.tile(tile,true)
 	var data=JavaScriptBridge.js_buffer_to_packed_byte_array(buffer)
 	var item=DecodeJob.new(world.apron_tiles).parse(tile,data)
 	read_tasks.erase(tile)
@@ -343,13 +371,9 @@ func rebuild(tile:int):
 
 func flush(budget:=4500):
 	var t=Time.get_ticks_usec()
-	if budget<100000:
-		for tile in dirty:
-			prime(tile)
-			if read_tasks.size()>=MAX_READS:break
 	for tile in dirty.keys():
 		if not cache.has(tile):
-			prime(tile)
+			if not read_tasks.get(tile,false):prime(tile)
 			continue
 		rebuild(tile)
 		dirty.erase(tile)
@@ -410,9 +434,11 @@ func remove_panel(k:int):
 		world.lose_light(box_centers[k],groups[area_owner[k]].id)
 		if groups[area_owner[k]].id=="OBJ_304":world.water.disable_pump(box_centers[k])
 	for i in range(tile_offsets[k],tile_offsets[k+1]):
-		if not dirty.has(links[i]):world.open_view(links[i])
-		dirty[links[i]]=true
-		prime(links[i])
+		var tile:=links[i]
+		if dirty.has(tile):continue
+		world.open_view(tile)
+		dirty[tile]=true
+		prime(tile)
 
 func support(group:int):
 	# Walk the remaining contact graph from its original ground or bridge attachments.

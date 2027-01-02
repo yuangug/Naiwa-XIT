@@ -11,8 +11,48 @@ const UP=Vector3.UP
 const X=Vector3.RIGHT
 const F=Vector3.BACK
 const GROUND=.171
-var bands=ImmediateMesh.new()
-var dots=ImmediateMesh.new()
+# Every face still consists of (a,b,c),(c,d,a) in that order. These streams
+# contain display data only. No simulation, impact, timing or audio is deferred.
+class Quads extends RefCounted:
+	var mesh:=ArrayMesh.new()
+	var xy:=PackedVector2Array()
+	var rgba:=PackedColorArray()
+	var position:=PackedVector3Array()
+	var elements:=PackedInt32Array()
+	var count:int=0
+	func begin():
+		count=0
+	func append(a:Vector3,b:Vector3,c:Vector3,d:Vector3,u:Color,v:Color,y0:float,y1:float):
+		var j:=count
+		if j==position.size():
+			var extent:=maxi(512,j*2)
+			position.resize(extent);rgba.resize(extent);xy.resize(extent)
+			elements.resize(extent*3/2)
+			for i in range(j,extent,4):
+				var k:=i*3/2
+				elements[k]=i;elements[k+1]=i+1;elements[k+2]=i+2
+				elements[k+3]=i+2;elements[k+4]=i+3;elements[k+5]=i
+		position[j]=a;position[j+1]=b;position[j+2]=c;position[j+3]=d
+		rgba[j]=u;rgba[j+1]=u;rgba[j+2]=v;rgba[j+3]=v
+		xy[j]=Vector2(0.,y0);xy[j+1]=Vector2(1.,y0)
+		xy[j+2]=Vector2(1.,y1);xy[j+3]=Vector2(0.,y1)
+		count=j+4
+	func clear_surfaces():
+		count=0
+		if mesh.get_surface_count():mesh.clear_surfaces()
+	func submit():
+		if mesh.get_surface_count():mesh.clear_surfaces()
+		if count==0:return
+		var channel=[]
+		channel.resize(Mesh.ARRAY_MAX)
+		channel[Mesh.ARRAY_VERTEX]=position.slice(0,count)
+		channel[Mesh.ARRAY_COLOR]=rgba.slice(0,count)
+		channel[Mesh.ARRAY_TEX_UV]=xy.slice(0,count)
+		channel[Mesh.ARRAY_INDEX]=elements.slice(0,count*3/2)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,channel)
+var bands:=Quads.new()
+var dots:=Quads.new()
+var pending_display=false
 var silk
 var spark
 var seals={}
@@ -29,7 +69,6 @@ var nova:OmniLight3D
 var splash=-100.
 var nova_energy=0.
 var pointer=0
-var starts={}
 
 func drawable(m,material):
 	var unit=MeshInstance3D.new()
@@ -50,7 +89,7 @@ func make_light(tint,reach):
 func configure():
 	rng.seed=590417
 	silk=make_shader(LACE);spark=make_shader(STAR)
-	drawable(bands,silk);drawable(dots,spark)
+	drawable(bands.mesh,silk);drawable(dots.mesh,spark)
 	for key in ["danger","water","aureole","lane"]:
 		var s=make_shader(LANE if key=="lane" else GLYPH)
 		if key in ["danger","aureole"]:s.set_shader_parameter(key,true)
@@ -85,18 +124,9 @@ func begin(clock:float,cam:Camera3D):
 	pointer=0
 	for mi in rings:mi.visible=false
 	nova.light_energy=nova_energy*exp(-maxf(0.,time-splash)*6.)
-	bands.clear_surfaces()
-	dots.clear_surfaces()
-	starts.clear()
-static func tri(m,p,c,uv):
-	m.surface_set_color(c)
-	m.surface_set_uv(uv);m.surface_add_vertex(p)
-func quad(m,a,b,c,d,first,second,y0:float,y1:float):
-	if not starts.has(m):
-		m.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-		starts[m]=true
-	tri(m,a,first,Vector2(0,y0));tri(m,b,first,Vector2(1,y0));tri(m,c,second,Vector2(1,y1))
-	tri(m,c,second,Vector2(1,y1));tri(m,d,second,Vector2(0,y1));tri(m,a,first,Vector2(0,y0))
+	bands.begin();dots.begin()
+func quad(m:Quads,a:Vector3,b:Vector3,c:Vector3,d:Vector3,first:Color,second:Color,y0:float,y1:float):
+	m.append(a,b,c,d,first,second,y0,y1)
 func flare(pos:Vector3,r:float,color:Color,alpha:float,flat=1.):
 	if alpha<.003 or r<=.0:return
 	var dx=right*r;var dy=high*r*flat
@@ -167,8 +197,15 @@ func end():
 		if tip.y<.14:continue
 		flare(tip,s[5]*.119*f+.019,s[4],f*.86)
 		ray(tip-(s[1]-UP*14.88*t)*minf(.047,t),tip,.023+s[5]*.022,s[4],f)
-	for m in starts:m.surface_end()
+	pending_display=true
+	if not Engine.is_in_physics_frame():_submit()
+func _process(_dt):
+	if pending_display:_submit()
+func _submit():
+	bands.submit();dots.submit()
+	pending_display=false
 func reset():
+	pending_display=false
 	sparks.clear()
 	bands.clear_surfaces();dots.clear_surfaces()
 	for mi in rings:mi.visible=false

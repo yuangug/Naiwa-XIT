@@ -59,11 +59,14 @@ func player():
 	var node=AudioStreamPlayer.new();add_child(node)
 	if OS.has_feature("web"):node.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
 	return node
-func configure(capture):
+func configure(capture,prepared=null):
 	record=capture
 	score=player();line=player();previous_score=player()
-	for name in ["score","eclipse"]:
-		load_bank(name)
+	if prepared:
+		bank=prepared[0];clips=prepared[1]
+	else:
+		for name in ["score","eclipse"]:
+			read_bank(name,bank,clips,record)
 	for i in 24:outputs.append(player())
 	if record:return
 	AudioServer.add_bus()
@@ -83,12 +86,12 @@ func configure(capture):
 	var limiter=AudioEffectLimiter.new()
 	limiter.threshold_db=-1.2;limiter.ceiling_db=-.6
 	AudioServer.add_bus_effect(mix_bus,limiter)
-func load_bank(name0):
+static func read_bank(name0,bank_data,streams,record_only):
 	var file=FileAccess.open("res://lotus_battle/"+name0+".dat",FileAccess.READ)
 	var size=file.get_32()
 	var index=JSON.parse_string(file.get_buffer(size).get_string_from_utf8())
-	bank.merge(index)
-	if record:return
+	bank_data.merge(index)
+	if record_only:return
 	for key in index:
 		var info=index[key]
 		if info.get("mp3",false):
@@ -97,7 +100,7 @@ func load_bank(name0):
 			sample.data=file.get_buffer(int(info.size))
 			sample.loop=info.has("loop_start") or key=="cycle"
 			sample.loop_offset=float(info.get("loop_start",0))/48000.
-			clips[key]=sample
+			streams[key]=sample
 			continue
 		var clip=AudioStreamWAV.new()
 		clip.format=AudioStreamWAV.FORMAT_16_BITS;clip.stereo=true;clip.mix_rate=48000
@@ -108,7 +111,7 @@ func load_bank(name0):
 			clip.loop_begin=int(info.loop_start);clip.loop_end=int(info.loop_end)
 		if key=="cycle":
 			clip.loop_mode=AudioStreamWAV.LOOP_FORWARD;clip.loop_end=int(info.size/4)
-		clips[key]=clip
+		streams[key]=clip
 func clear():
 	score.stop();previous_score.stop();stop_dialogue()
 	combat_track=0;loop_length=36.;cross=.0;queue_end=-1.

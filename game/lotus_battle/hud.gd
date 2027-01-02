@@ -21,26 +21,34 @@ var numerals:Font
 var vignette:Texture2D
 var theme_id=0
 var warmed=false
+var campus_face:FontFile
 func font(names,weight):
 	if OS.has_feature("web"):
+		if campus_face:return campus_face
 		var ff=FontFile.new()
 		ff.data=FileAccess.get_file_as_bytes("res://lotus_battle/campus_cn.dat")
 		ff.antialiasing=TextServer.FONT_ANTIALIASING_GRAY
+		campus_face=ff
 		return ff
+	return desktop_face(names,weight)
+static func desktop_face(names,weight):
 	var m=SystemFont.new()
-	m.font_names=PackedStringArray(names);m.font_weight=weight
+	m.font_weight=weight;m.font_names=PackedStringArray(names)
 	m.antialiasing=TextServer.FONT_ANTIALIASING_GRAY
 	m.subpixel_positioning=TextServer.SUBPIXEL_POSITIONING_DISABLED
 	return m
-func start(g):
+func start(g,fonts=null):
 	game=g
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter=MOUSE_FILTER_IGNORE
 	process_mode=Node.PROCESS_MODE_ALWAYS
-	ink=font(["KaiTi","STKaiti","Microsoft YaHei"],600)
-	small=font(["Microsoft YaHei UI","Microsoft YaHei","SimHei"],500)
-	bold=font(["Microsoft YaHei UI","Microsoft YaHei","SimHei"],700)
-	numerals=font(["Bahnschrift","Arial"],600)
+	if fonts:
+		ink=fonts[0];small=fonts[1];bold=fonts[2];numerals=fonts[3]
+	else:
+		ink=font(["KaiTi","STKaiti","Microsoft YaHei"],600)
+		small=font(["Microsoft YaHei UI","Microsoft YaHei","SimHei"],500)
+		bold=font(["Microsoft YaHei UI","Microsoft YaHei","SimHei"],700)
+		numerals=font(["Bahnschrift","Arial"],600)
 	face=g.game.ui.portraits[g.player.avatar.index]
 	var grad=Gradient.new()
 	grad.offsets=PackedFloat32Array([.0,.55,.83,1.])
@@ -618,3 +626,11 @@ func sun_marker(b):
 	var arrow=PackedVector2Array([s+Vector2(-10,-8),s,s+Vector2(10,-8)])
 	draw_polyline(arrow,Color(QUIET,.833),7.87,true)
 	draw_polyline(arrow,Color(MINT,.954),3.91,true)
+
+static func desktop_faces():
+	return [
+		desktop_face(["KaiTi","STKaiti","Microsoft YaHei"],600),
+		desktop_face(["Microsoft YaHei UI","Microsoft YaHei","SimHei"],500),
+		desktop_face(["Microsoft YaHei UI","Microsoft YaHei","SimHei"],700),
+		desktop_face(["Bahnschrift","Arial"],600),
+	]

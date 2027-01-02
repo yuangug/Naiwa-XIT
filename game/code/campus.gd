@@ -394,6 +394,7 @@ func add_trees():
 			var cell=Vector2i(floori(t.origin.x/GREEN_GRID),floori(t.origin.z/GREEN_GRID))
 			if not green_cells.has(cell):green_cells[cell]=[]
 			green_cells[cell].append(tree_trunks.size()-1)
+		index_patches(plant_batches.size(),detail,all,row.name)
 		var batch=[all]
 		for lod in 2:
 			var m:MultiMesh=MultiMesh.new()
@@ -610,11 +611,11 @@ func recenter(where:Vector3):
 		var list=plant_ids[batch_id]
 		var specks=plant_detail_ids[batch_id]
 		range_tree+=list.size()
-		update_instances(batch[1],batch[0],list,plant_instances[batch_id])
+		assign_patches(batch_id,batch[1],batch[0],list)
 		if batch[4]:update_instances(batch[4],batch[0],specks,plant_twigs[batch_id])
 
-func update_instances(mesh:MultiMesh,all,list,active):
-	list.sort()
+func update_instances(mesh:MultiMesh,all,list,active,ordered:=false):
+	if not ordered:list.sort()
 	var count=list.size()
 	active.resize(count)
 	for i in count:
@@ -629,21 +630,43 @@ func cast(origin:Vector3,target:Vector3,mask:int=1,skip=[]):
 	ray.hit_back_faces=true
 	return get_world_3d().direct_space_state.intersect_ray(ray)
 
+# Independent, immutable packs. Only the worker owning this array slot writes it.
+# Retain a strong reference until build_cell() acquires the same resource via load().
+static func _read_campus_piece(i:int,paths:PackedStringArray,buffer:Array):
+	buffer[i]=ResourceLoader.load(paths[i])
+
+func _queue_campus_pieces(architecture:Array,resources:Array)->int:
+	if OS.get_processor_count()<=3 or architecture.is_empty():return -1
+	var paths=PackedStringArray()
+	for row in architecture:
+		paths.append(DIR+row.file+".res")
+		if row.hit:paths.append(DIR+row.file+"_hit.res")
+	if paths.is_empty():return -1
+	resources.resize(paths.size())
+	var count=mini(5,maxi(1,OS.get_processor_count()/2))
+	return WorkerThreadPool.add_group_task(_read_campus_piece.bind(paths,resources),paths.size(),count,false,"Campus mesh reads")
+
 func build():
 	var t=Time.get_ticks_msec()
 	world_info=json("places")
 	families=json("families")
 	apron_tiles=Apron.tile_range(json("fracture").groups)
+	var architecture_data=json("architecture_data")
+	var loaded_parts=[]
+	var batch_read=_queue_campus_pieces(architecture_data,loaded_parts)
 	palette();atmosphere()
 	add_child(water);water.start(self)
 	build_horizon()
 	for file in ["site_data","architecture_data"]:
-		for row in json(file):
+		if file=="architecture_data" and batch_read>=0:WorkerThreadPool.wait_for_group_task_completion(batch_read)
+		var rows=architecture_data if file=="architecture_data" else json(file)
+		for row in rows:
 			if file=="site_data" and outskirts:
 				var part=int(row.file.trim_prefix("tile"))
 				if part>=4000 and part<7000:continue
 				if part>19000 and part<21000:continue
 			build_cell(row)
+	loaded_parts.clear()
 	print("WORLD ",Time.get_ticks_msec()-t," ms, ",blocks.size()," fracture tiles, ",bad.size()," missing surfaces")
 	prepare_occluders()
 	add_trees()
@@ -679,12 +702,15 @@ func build_horizon():
 var patch_meta=[]
 var patch_live={}
 var patch_idle={}
-const CELL_WIDTH=122.
+const CELL_WIDTH=58.
 func index_patches(batch_id:int,detailed:bool,origin:Array[Transform3D],label:String):
-	if detailed or origin.size()<68 or not label.begins_with("tree"):
+	# Edge-on cards, small potted groups and individually modelled trees stay in their own draw.
+	var canopy=label.begins_with("tree") or label.contains("palm")
+	var dense=label.begins_with("hedge") or label.begins_with("vine")
+	if detailed or origin.size()<10 or not (canopy or dense):
 		patch_meta.append(null)
 		return
-	var group=[]
+	var group:Array[Vector2i]=[]
 	var counts={}
 	for pos in origin:
 		var key=Vector2i(floori(pos.origin.x/CELL_WIDTH),floori(pos.origin.z/CELL_WIDTH))
@@ -720,10 +746,14 @@ func assign_patches(batch_id:int,source:MultiMesh,poses,ids):
 		return
 	var live=patch_live[batch_id]
 	var by_cell={}
+	var cells=memo[0]
 	for idx in ids:
-		var cell=memo[0][idx]
-		if not by_cell.has(cell):by_cell[cell]=[]
-		by_cell[cell].append(idx)
+		var cell=cells[idx]
+		var cohort=by_cell.get(cell)
+		if cohort==null:
+			cohort=[]
+			by_cell[cell]=cohort
+		cohort.append(idx)
 	for key in live.keys():
 		if by_cell.has(key):continue
 		var old=live[key]
@@ -736,12 +766,12 @@ func assign_patches(batch_id:int,source:MultiMesh,poses,ids):
 		var group=by_cell[key]
 		group.sort()
 		if part[2]!=group:
-			update_instances(part[1],poses,group,part[2])
+			update_instances(part[1],poses,group,part[2],true)
 			var bounds: AABB=part[1].mesh.get_aabb()
 			var box:AABB=poses[group[0]]*bounds
 			for i in range(1,group.size()):box=box.merge(poses[group[i]]*bounds)
 			part[0].custom_aabb=box
-		part[0].visible=true
+		if not part[0].visible:part[0].visible=true
 
 # Night lighting selects the same 12 closest fixtures. Build its immutable
 # index lazily, including the city after its lamp positions are available.

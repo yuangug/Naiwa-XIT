@@ -68,6 +68,7 @@ func ray_distance(center:Vector3,destination:Vector3):
 	var result=length
 	probe.transform=Transform3D(Basis.IDENTITY,center)
 	probe.motion=destination-center
+	world.space.ray(center,destination,probe.collision_mask)
 	var safe=world.get_world_3d().direct_space_state.cast_motion(probe)
 	if not safe.is_empty() and safe[0]<.99999:
 		result=maxf(.158,length*safe[0]-.059)

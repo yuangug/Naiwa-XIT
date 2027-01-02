@@ -69,6 +69,7 @@ func replace_detail(id:int):
 		if mat<0 or mat>=g.campus.lm.size():return false
 		m.surface_set_material(k,g.campus.lm[mat])
 	if g.campus.Apron.active(tile,g.campus.apron_tiles):m=g.campus.Apron.mesh(m)
+	g.campus.space.base_for_detail(tile)
 	saved[tile]=[rec.original,rec.shape]
 	rec.original=m;rec.mi.mesh=m
 	if rec.collider and end<raw.size():
@@ -100,6 +101,7 @@ func touch_step(dt):
 	if not bridge:return
 	elapsed+=dt
 	g.campus.space.follow(g.player.position)
+	g.campus.space.pump()
 	var desired_far=[275.,389.,546.][quality]+clampf(g.cam.position.y-9.,0.,655.)*3.2
 	if g.player.mode==4:desired_far=maxf(1150.,desired_far)
 	if not g.lotus.running and absf(g.cam.far-desired_far)>16.:g.cam.far=desired_far

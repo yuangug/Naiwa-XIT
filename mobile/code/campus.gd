@@ -644,8 +644,8 @@ func recenter(where:Vector3):
 		assign_patches(batch_id,batch[1],batch[0],list)
 		if batch[4]:update_instances(batch[4],batch[0],specks,plant_twigs[batch_id])
 
-func update_instances(mesh:MultiMesh,all,list,active):
-	list.sort()
+func update_instances(mesh:MultiMesh,all,list,active,ordered:=false):
+	if not ordered:list.sort()
 	var count=list.size()
 	active.resize(count)
 	for i in count:
@@ -711,12 +711,15 @@ func build_horizon():
 var patch_meta=[]
 var patch_live={}
 var patch_idle={}
-const CELL_WIDTH=122.
+const CELL_WIDTH=82.
 func index_patches(batch_id:int,detailed:bool,origin:Array[Transform3D],label:String):
-	if detailed or origin.size()<68 or not label.begins_with("tree"):
+	# Edge-on cards, small potted groups and individually modelled trees stay in their own draw.
+	var canopy=label.begins_with("tree") or label.contains("palm")
+	var dense=label.begins_with("hedge") or label.begins_with("vine")
+	if detailed or origin.size()<10 or not (canopy or dense):
 		patch_meta.append(null)
 		return
-	var group=[]
+	var group:Array[Vector2i]=[]
 	var counts={}
 	for pos in origin:
 		var key=Vector2i(floori(pos.origin.x/CELL_WIDTH),floori(pos.origin.z/CELL_WIDTH))
@@ -752,10 +755,14 @@ func assign_patches(batch_id:int,source:MultiMesh,poses,ids):
 		return
 	var live=patch_live[batch_id]
 	var by_cell={}
+	var cells=memo[0]
 	for idx in ids:
-		var cell=memo[0][idx]
-		if not by_cell.has(cell):by_cell[cell]=[]
-		by_cell[cell].append(idx)
+		var cell=cells[idx]
+		var cohort=by_cell.get(cell)
+		if cohort==null:
+			cohort=[]
+			by_cell[cell]=cohort
+		cohort.append(idx)
 	for key in live.keys():
 		if by_cell.has(key):continue
 		var old=live[key]
@@ -768,12 +775,12 @@ func assign_patches(batch_id:int,source:MultiMesh,poses,ids):
 		var group=by_cell[key]
 		group.sort()
 		if part[2]!=group:
-			update_instances(part[1],poses,group,part[2])
+			update_instances(part[1],poses,group,part[2],true)
 			var bounds: AABB=part[1].mesh.get_aabb()
 			var box:AABB=poses[group[0]]*bounds
 			for i in range(1,group.size()):box=box.merge(poses[group[i]]*bounds)
 			part[0].custom_aabb=box
-		part[0].visible=true
+		if not part[0].visible:part[0].visible=true
 
 # Night lighting selects the same 12 closest fixtures. Build its immutable
 # index lazily, including the city after its lamp positions are available.

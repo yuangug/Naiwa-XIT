@@ -152,6 +152,13 @@ func trigrams():
 		for k in [-1,1]:
 			seal_bar(p,b.y*4.223+b.x*.598*k,b,Vector3(.021,.256,.033))
 	return buildmesh(p)
+# The generator writes the exact same ArrayMesh surfaces as subresources.
+# Geometry is immutable. Transform, material and attack state stay instance-local.
+static func fixed_parts():
+	var path="res://lotus_battle/drive.res"
+	if ResourceLoader.exists(path):return load(path)
+	return null
+var mechanism:Resource
 func configure(effects):
 	fx=effects
 	add_child(axis);axis.add_child(shell);axis.add_child(pupil);axis.add_child(rim)
@@ -160,31 +167,38 @@ func configure(effects):
 		paints.append(m)
 	face_ink=shader(EYE);fire_ink=shader(AURA)
 	sun=node(sphere(2.312,72),paints[1],axis)
-	armor()
+	mechanism=fixed_parts()
+	if mechanism:
+		for row in mechanism.get_meta("plates"):
+			plates.append([node(row[0],paints[0],shell),row[1],row[2]])
+	else:armor()
 	face=node(sphere(1.,64),face_ink,pupil)
-	# Project the lens as a convex cap. Its UV is local to the aperture.
-	var p=piece()
-	var prev=[]
-	for i in 11:
-		var row=[]
-		for j in 97:
-			var angle=j*TAU/96.
-			var v=Vector2(cos(angle),sin(angle))*float(i)*.1
-			var local=Vector3(v.x*CAP_RADIUS,v.y*CAP_RADIUS,sqrt(CAP_DEPTH*CAP_DEPTH-v.length_squared()*CAP_RADIUS*CAP_RADIUS))
-			row.append([local,local.normalized(),Vector2(.5+.5*v.x,.5-.5*v.y)])
-			if i>0 and j>0:
-				for item in [prev[j-1],row[j-1],prev[j],row[j-1],row[j],prev[j]]:vertex(p,item[0],item[1],item[2])
-		prev=row
-	face.mesh=buildmesh(p)
+	var ornaments=mechanism.get_meta("ornaments") if mechanism else []
+	if mechanism:face.mesh=ornaments[0]
+	else:
+		# Project the lens as a convex cap. Its UV is local to the aperture.
+		var p=piece()
+		var prev=[]
+		for i in 11:
+			var row=[]
+			for j in 97:
+				var angle=j*TAU/96.
+				var v=Vector2(cos(angle),sin(angle))*float(i)*.1
+				var local=Vector3(v.x*CAP_RADIUS,v.y*CAP_RADIUS,sqrt(CAP_DEPTH*CAP_DEPTH-v.length_squared()*CAP_RADIUS*CAP_RADIUS))
+				row.append([local,local.normalized(),Vector2(.5+.5*v.x,.5-.5*v.y)])
+				if i>0 and j>0:
+					for item in [prev[j-1],row[j-1],prev[j],row[j-1],row[j],prev[j]]:vertex(p,item[0],item[1],item[2])
+			prev=row
+		face.mesh=buildmesh(p)
 	for k in 2:
 		var gold=node(torus(1.32-.17*k,.048-.028*k),paints[2],pupil)
 		gold.position.z=2.208+.08*k;gold.rotation.x=PI*.5
 	for i in 3:
 		var n=node(torus([2.669,2.867,3.156][i],[.067,.032,.044][i]),paints[2],axis)
 		rings.append(n)
-	var blade=crescent()
+	var blade=ornaments[1] if mechanism else crescent()
 	for i in 12:guards.append(node(blade,paints[3],rim))
-	talismans=node(trigrams(),paints[2],axis)
+	talismans=node(ornaments[2] if mechanism else trigrams(),paints[2],axis)
 	var plate0=QuadMesh.new();plate0.size=Vector2.ONE*14.21
 	glow=node(plate0,fire_ink,axis);glow.position.z=-1.61
 	for k in 2:
